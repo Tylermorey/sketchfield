@@ -16,7 +16,7 @@
 :root{color-scheme:light;--paper:#fbfbf9;--dot:#d9d9d2;--bar:#1f2124;--bar2:#2b2e33;--barInk:#f2f2ee;--mute:#9a9ea6;--acc:#3d7cff}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);overscroll-behavior:none;touch-action:manipulation}
 body{font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--bar);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}
 #stage{position:fixed;inset:0;background-color:var(--paper);background-image:radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px)}
 canvas{display:block}
@@ -317,12 +317,30 @@ function hitPoints(s) {
 // Points are mapped to screen in JS (double precision), so deep zoom stays sharp. m: device px = world*m.s + (m.x, m.y)
 let M = {s: 1, x: 0, y: 0};
 function screenMap() { M = {s: dpr * view.s, x: dpr * view.x, y: dpr * view.y}; return M; }
+// Pointer position in canvas CSS pixels, measured from the canvas's real on-screen box,
+// so ink lands under the finger even when the browser's window size, toolbars or zoom disagree.
+let CR = {l: 0, t: 0, kx: 1, ky: 1};
+function PX(e) { return (e.clientX - CR.l) * CR.kx; }
+function PY(e) { return (e.clientY - CR.t) * CR.ky; }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
-  W = innerWidth; H = innerHeight;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const r = cv.getBoundingClientRect();
+  W = r.width || innerWidth; H = r.height || innerHeight;
+  CR = {l: r.left, t: r.top, kx: 1, ky: 1, w: r.width, h: r.height, d: window.devicePixelRatio};
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
   syncLayout(); render();
 }
+function checkSize() {
+  const r = cv.getBoundingClientRect();
+  if (Math.abs(r.width - CR.w) > 0.5 || Math.abs(r.height - CR.h) > 0.5 || Math.abs(r.left - CR.l) > 0.5 || Math.abs(r.top - CR.t) > 0.5 || window.devicePixelRatio !== CR.d) resize();
+}
+if (window.ResizeObserver) new ResizeObserver(() => checkSize()).observe(cv);
+if (window.visualViewport) { visualViewport.addEventListener('resize', checkSize); visualViewport.addEventListener('scroll', checkSize); }
+addEventListener('orientationchange', () => setTimeout(resize, 300));
+cv.addEventListener('pointerdown', checkSize, true);
+// iPad Safari ignores user-scalable=no, so a pinch on the toolbar could zoom the whole page and shift the ink away from fingers.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), {passive: false});
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); }, {passive: false});
 function baseStyle(c, col, erase) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.setLineDash([]);
   c.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
@@ -535,14 +553,14 @@ function updateHint() { $('hint').style.opacity = strokes.length || live ? 0 : 1
 function pressureOf(e) { return e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.55; }
 function startPen(e) {
   setDec();
-  const [x, y] = toWorld(e.clientX, e.clientY), pr = pressureOf(e);
+  const [x, y] = toWorld(PX(e), PY(e)), pr = pressureOf(e);
   live = {kind: 'pen', id: e.pointerId, type: e.pointerType, pr, s: {c: color, w: +(curSize() / view.s).toPrecision(4), e: 0, p: [rc(x), rc(y), rp(pr)]}};
   updateHint();
 }
 function addPoint(ev) {
   const s = live.s, p = s.p;
   if (p.length / 3 >= MAX_POINTS) return false;
-  const [x, y] = toWorld(ev.clientX, ev.clientY), n = p.length;
+  const [x, y] = toWorld(PX(ev), PY(ev)), n = p.length;
   const dx = (x - p[n-3]) * view.s, dy = (y - p[n-2]) * view.s;
   if (dx * dx + dy * dy < 0.8) return false;
   live.pr = live.pr * 0.55 + pressureOf(ev) * 0.45;
@@ -571,10 +589,10 @@ function sampleAt(sx, sy, rad) {
 }
 function startSoft(e) {
   setDec(); screenMap();
-  const [x, y] = toWorld(e.clientX, e.clientY), pr = pressureOf(e), k = tool;
+  const [x, y] = toWorld(PX(e), PY(e)), pr = pressureOf(e), k = tool;
   const s = {k, w: +(curSize() / view.s).toPrecision(4), p: [rc(x), rc(y), rp(pr)]};
   if (k === 'shade') s.c = color;
-  else s.cs = [rgbHex(...sampleAt(e.clientX, e.clientY, curSize() / 2))];
+  else s.cs = [rgbHex(...sampleAt(PX(e), PY(e), curSize() / 2))];
   live = {kind: k, id: e.pointerId, type: e.pointerType, pr, s, carry: k === 'blend' ? hexRgb(s.cs[0]) : null, st: {rem: dabSpacing(s, M)}};
   baseStyle(ctx, '#000', false); dab(ctx, s, s.p[0], s.p[1], s.p[2], k === 'blend' ? s.cs[0] : s.c, M); ctx.globalAlpha = 1;
   updateHint();
@@ -583,9 +601,9 @@ function moveSoft(ev) {
   const s = live.s;
   if (s.k === 'blend') {
     // sample before the point is added, so the blender picks up what is under it
-    const p = s.p, [x, y] = toWorld(ev.clientX, ev.clientY), n = p.length;
+    const p = s.p, [x, y] = toWorld(PX(ev), PY(ev)), n = p.length;
     if (((x - p[n-3]) ** 2 + (y - p[n-2]) ** 2) * view.s * view.s < 0.8) return;
-    const smp = sampleAt(ev.clientX, ev.clientY, curSize() / 2), c = live.carry;
+    const smp = sampleAt(PX(ev), PY(ev), curSize() / 2), c = live.carry;
     for (let i = 0; i < 3; i++) c[i] = c[i] * 0.72 + smp[i] * 0.28;
     if (!addPoint(ev)) return;
     s.cs.push(rgbHex(...c));
@@ -598,11 +616,11 @@ function endSoft() { const s = live.s; live = null; fin(s); strokes.push(s); com
 // ---------- shapes ----------
 function startShape(e) {
   setDec();
-  const [x, y] = toWorld(e.clientX, e.clientY);
+  const [x, y] = toWorld(PX(e), PY(e));
   live = {kind: 'shape', id: e.pointerId, type: e.pointerType, s: fin({k: 'shape', t: shapeKind, c: color, w: +(curSize() / view.s).toPrecision(4), p: [rc(x), rc(y), 0, rc(x), rc(y), 0]})};
   updateHint();
 }
-function moveShape(ev) { const [x, y] = toWorld(ev.clientX, ev.clientY), p = live.s.p; p[3] = rc(x); p[4] = rc(y); fin(live.s); requestRender(); }
+function moveShape(ev) { const [x, y] = toWorld(PX(ev), PY(ev)), p = live.s.p; p[3] = rc(x); p[4] = rc(y); fin(live.s); requestRender(); }
 function endShape() {
   const s = live.s, small = Math.hypot((s.p[3] - s.p[0]) * view.s, (s.p[4] - s.p[1]) * view.s) < 8;
   live = null;
@@ -626,7 +644,7 @@ function bucket(e) {
   const data = c.getImageData(0, 0, w, h).data;
   const n = w * h, wall = new Uint8Array(n);
   for (let i = 0; i < n; i++) wall[i] = data[i * 4 + 3] > 40 ? 1 : 0;
-  const sx = Math.floor(e.clientX), sy = Math.floor(e.clientY);
+  const sx = Math.floor(PX(e)), sy = Math.floor(PY(e));
   if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
   if (wall[sy * w + sx]) return toast('Tap inside a closed shape to fill it.');
   const mask = new Uint8Array(n), stack = [sx, sy];
@@ -689,14 +707,14 @@ function tintFill(s, col) {
 // ---------- eraser: cuts ink out of strokes, removes fills it touches ----------
 function startErase(e) {
   setDec();
-  const [x, y] = toWorld(e.clientX, e.clientY);
-  live = {kind: 'erase', id: e.pointerId, type: e.pointerType, prev: strokes, lx: x, ly: y, cx: e.clientX, cy: e.clientY};
+  const [x, y] = toWorld(PX(e), PY(e));
+  live = {kind: 'erase', id: e.pointerId, type: e.pointerType, prev: strokes, lx: x, ly: y, cx: PX(e), cy: PY(e)};
   eraseSeg(x, y, x, y);
 }
 function moveErase(ev) {
-  const [x, y] = toWorld(ev.clientX, ev.clientY);
+  const [x, y] = toWorld(PX(ev), PY(ev));
   eraseSeg(live.lx, live.ly, x, y);
-  live.lx = x; live.ly = y; live.cx = ev.clientX; live.cy = ev.clientY;
+  live.lx = x; live.ly = y; live.cx = PX(ev); live.cy = PY(ev);
 }
 function eraseSeg(ax, ay, bx, by) {
   const r = curSize() / 2 / view.s;
@@ -753,21 +771,21 @@ function hitHandle(x, y) {
   for (let i = 0; i < 4; i++) if (Math.abs(x - cs[i][0]) < 22 && Math.abs(y - cs[i][1]) < 22) return i;
   return -1;
 }
-const insideSel = e => { const r = selScreenRect(); return r && e.clientX >= r[0] && e.clientX <= r[2] && e.clientY >= r[1] && e.clientY <= r[3]; };
+const insideSel = e => { const r = selScreenRect(); return r && PX(e) >= r[0] && PX(e) <= r[2] && PY(e) >= r[1] && PY(e) <= r[3]; };
 function startXform(e, handle) {
   setDec();
   const bb = boundsOf([...selection]);
   const cs = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]];
   const T = {ax: 0, ay: 0, sx: 1, sy: 1, dx: 0, dy: 0};
-  live = {kind: 'xform', id: e.pointerId, type: e.pointerType, handle, sx: e.clientX, sy: e.clientY, T};
+  live = {kind: 'xform', id: e.pointerId, type: e.pointerType, handle, sx: PX(e), sy: PY(e), T};
   if (handle >= 0) { const o = cs[(handle + 2) % 4]; T.ax = o[0]; T.ay = o[1]; live.grab = cs[handle]; }
   $('selBar').hidden = true;
 }
 function moveXform(ev) {
   const L = live, T = {...L.T};
-  if (L.handle < 0) { T.dx = (ev.clientX - L.sx) / view.s; T.dy = (ev.clientY - L.sy) / view.s; }
+  if (L.handle < 0) { T.dx = (PX(ev) - L.sx) / view.s; T.dy = (PY(ev) - L.sy) / view.s; }
   else {
-    const [x, y] = toWorld(ev.clientX, ev.clientY), gx = L.grab[0] - T.ax, gy = L.grab[1] - T.ay;
+    const [x, y] = toWorld(PX(ev), PY(ev)), gx = L.grab[0] - T.ax, gy = L.grab[1] - T.ay;
     T.sx = gx ? Math.max(0.02, (x - T.ax) / gx) : 1; T.sy = gy ? Math.max(0.02, (y - T.ay) / gy) : 1;
   }
   L.T = T; requestRender();
@@ -777,11 +795,11 @@ function endXform() {
   if (T.sx === 1 && T.sy === 1 && Math.abs(T.dx * view.s) + Math.abs(T.dy * view.s) < 2) { render(); return; }
   replaceSel(s => xformItem(s, T));
 }
-function startLasso(e) { clearSel(false); live = {kind: 'lasso', id: e.pointerId, type: e.pointerType, pts: [e.clientX, e.clientY]}; requestRender(); }
+function startLasso(e) { clearSel(false); live = {kind: 'lasso', id: e.pointerId, type: e.pointerType, pts: [PX(e), PY(e)]}; requestRender(); }
 function moveLasso(ev) {
   const q = live.pts, n = q.length;
-  if (Math.hypot(ev.clientX - q[n-2], ev.clientY - q[n-1]) < 3) return;
-  q.push(ev.clientX, ev.clientY); requestRender();
+  if (Math.hypot(PX(ev) - q[n-2], PY(ev) - q[n-1]) < 3) return;
+  q.push(PX(ev), PY(ev)); requestRender();
 }
 function endLasso() {
   const q = live.pts; live = null;
@@ -829,7 +847,7 @@ $('sDup').onclick = () => {
 // ---------- action dispatch ----------
 function startAction(e) {
   if (selection.size) {
-    const h = hitHandle(e.clientX, e.clientY);
+    const h = hitHandle(PX(e), PY(e));
     if (h >= 0) return startXform(e, h);
     if ((tool === 'lasso' || tool === 'shape') && insideSel(e)) return startXform(e, -1);
     clearSel(false);
@@ -892,20 +910,20 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.pointerType === 'touch') {
     if (live && live.type === 'pen') return;
-    touches.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY});
+    touches.set(e.pointerId, {x: PX(e), y: PY(e), sx: PX(e), sy: PY(e)});
     cap(e);
     if (touches.size === 1) tapInfo = {max: 1, t0: performance.now(), moved: false};
     else if (tapInfo) tapInfo.max = Math.max(tapInfo.max, touches.size);
     if (touches.size === 1) {
-      if (fingerDraws || (selection.size && (hitHandle(e.clientX, e.clientY) >= 0 || insideSel(e)))) startAction(e);
-      else gesture = {single: true, lx: e.clientX, ly: e.clientY};
+      if (fingerDraws || (selection.size && (hitHandle(PX(e), PY(e)) >= 0 || insideSel(e)))) startAction(e);
+      else gesture = {single: true, lx: PX(e), ly: PY(e)};
     } else {
       if (live && live.type === 'touch') cancelAction();
       anchorGesture();
     }
     return;
   }
-  if (e.button === 1 || e.button === 2 || spaceDown) { mousePan = {lx: e.clientX, ly: e.clientY}; cap(e); e.preventDefault(); return; }
+  if (e.button === 1 || e.button === 2 || spaceDown) { mousePan = {lx: PX(e), ly: PY(e)}; cap(e); e.preventDefault(); return; }
   if (e.button === 0) { cap(e); startAction(e); }
 });
 cv.addEventListener('pointermove', e => {
@@ -918,16 +936,16 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
-    const t = touches.get(e.pointerId); t.x = e.clientX; t.y = e.clientY;
+    const t = touches.get(e.pointerId); t.x = PX(e); t.y = PY(e);
     if (tapInfo && Math.hypot(t.x - t.sx, t.y - t.sy) > 12) tapInfo.moved = true;
     if (touches.size >= 2 && gesture && !gesture.single) updateGesture();
     else if (gesture && gesture.single) {
-      view = {...view, x: view.x + e.clientX - gesture.lx, y: view.y + e.clientY - gesture.ly};
-      gesture.lx = e.clientX; gesture.ly = e.clientY; requestRender();
+      view = {...view, x: view.x + PX(e) - gesture.lx, y: view.y + PY(e) - gesture.ly};
+      gesture.lx = PX(e); gesture.ly = PY(e); requestRender();
     }
     return;
   }
-  if (mousePan) { view = {...view, x: view.x + e.clientX - mousePan.lx, y: view.y + e.clientY - mousePan.ly}; mousePan.lx = e.clientX; mousePan.ly = e.clientY; requestRender(); }
+  if (mousePan) { view = {...view, x: view.x + PX(e) - mousePan.lx, y: view.y + PY(e) - mousePan.ly}; mousePan.lx = PX(e); mousePan.ly = PY(e); requestRender(); }
 });
 function pointerEnd(e) {
   if (live && live.id === e.pointerId) { if (e.type === 'pointercancel' && live.type === 'touch') cancelAction(); else endAction(); }
@@ -952,7 +970,7 @@ for (const t of ['touchstart', 'touchmove', 'touchend']) document.addEventListen
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
 cv.addEventListener('wheel', e => {
   e.preventDefault();
-  if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01));
+  if (e.ctrlKey || e.metaKey) zoomAt(PX(e), PY(e), Math.exp(-e.deltaY * 0.01));
   else { view = {...view, x: view.x - e.deltaX, y: view.y - e.deltaY}; requestRender(); saveViewSoon(); }
 }, {passive: false});
 addEventListener('keydown', e => {

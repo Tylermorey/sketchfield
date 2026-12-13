@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sketchfield">
+<meta name="theme-color" content="#fbfbf9">
+<title>Sketchfield</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{color-scheme:light;--paper:#fbfbf9;--dot:#d9d9d2;--bar:#1f2124;--bar2:#2b2e33;--barInk:#f2f2ee;--mute:#9a9ea6;--acc:#3d7cff}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);overscroll-behavior:none}
+body{font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--bar);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}
+#stage{position:fixed;inset:0;background-color:var(--paper);background-image:radial-gradient(circle,var(--dot) 1.1px,transparent 1.4px)}
+canvas{display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:2px;padding:5px;background:var(--bar);color:var(--barInk);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.2);max-width:calc(100vw - 12px);z-index:5}
+.bar>*{flex:none}
+.grp{display:flex;flex:none}
+.sep{width:1px;height:26px;background:#43474e;margin:0 5px;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;flex:none}
+.ib{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;position:relative}
+.ib svg,.opt svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib:disabled{opacity:.3;cursor:default}
+.ib.on{background:var(--barInk);color:var(--bar)}
+.ib.more::after{content:"";position:absolute;right:5px;bottom:5px;border:3px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor;opacity:.6}
+.ib:focus-visible,.sw:focus-visible,.sz:focus-visible,.opt:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.sw{width:32px;height:42px;display:grid;place-items:center}
+.sw i{width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18);transition:transform .12s}
+.sw.on i{box-shadow:0 0 0 2px var(--bar),0 0 0 4px var(--barInk);transform:scale(.86)}
+.sw.wheel i{background:conic-gradient(#f33,#fd0,#3d3,#3cf,#36f,#c3f,#f33)}
+.sw.wheel b{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--c,#fff);box-shadow:0 0 0 2px var(--bar)}
+.sw.wheel{position:relative}
+.sz{width:32px;height:42px;display:grid;place-items:center;border-radius:10px}
+.sz i{border-radius:50%;background:var(--mute)}
+.sz.on i{background:var(--barInk)}
+.sz.on{background:var(--bar2)}
+.sz:disabled{opacity:.25}
+#styleBtn i{width:24px;height:24px;border-radius:50%;background:var(--c,#1d1e20);box-shadow:0 0 0 2px var(--bar),0 0 0 3.5px #6b7079;display:grid;place-items:center}
+#styleBtn b{border-radius:50%;background:#fff;opacity:.9}
+.menu{position:fixed;z-index:6;background:var(--bar);color:var(--barInk);border-radius:14px;padding:6px;min-width:0;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none}
+.menu.open{display:block}
+#stylePop.open{display:grid;gap:8px;padding:10px}
+#stylePop .grp{flex-wrap:wrap;width:180px;justify-content:center}
+#stylePop .sw{width:44px;height:44px}
+#stylePop .sz{width:52px;height:44px}
+#menu{min-width:230px}
+#menu button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:0 12px;height:44px;border-radius:9px}
+#menu button:hover,#menu button:focus-visible{background:var(--bar2);outline:none}
+.menu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.menu hr{border:0;height:1px;background:#3a3d43;margin:5px 4px}
+.menu .note{font-size:12.5px;color:var(--mute);padding:6px 12px 4px;line-height:1.4;max-width:260px}
+#toolPop.open{display:grid;grid-template-columns:repeat(var(--cols,3),auto);gap:4px}
+.opt{display:grid;justify-items:center;align-content:center;gap:4px;min-width:64px;height:62px;padding:0 6px;border-radius:10px;font-size:12px;color:var(--mute)}
+.opt.on{background:var(--barInk);color:var(--bar)}
+.opt:hover{color:var(--barInk)}.opt.on:hover{color:var(--bar)}
+#colorPop.open{display:grid;gap:10px;padding:12px;width:248px}
+#wheel{width:224px;height:224px;touch-action:none;justify-self:center;cursor:crosshair}
+#val{width:100%;height:28px;-webkit-appearance:none;appearance:none;background:linear-gradient(90deg,#000,var(--hue,#fff));border-radius:14px;touch-action:none}
+#val::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--bar);box-shadow:0 0 0 1px #fff}
+#val::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--bar)}
+.crow{display:flex;align-items:center;gap:10px;font-size:14px}
+#cPrev{width:30px;height:30px;border-radius:8px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+#cHex{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#recent{display:flex;flex-wrap:wrap;gap:2px}
+#recent .sw{width:28px;height:32px}
+#recent .sw i{width:22px;height:22px}
+.lbl{font-size:12px;color:var(--mute)}
+.pill{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.92);border:1px solid #e4e4de;border-radius:12px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.06);z-index:5;font-size:13px;color:#4b4f56;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pill button{height:36px;min-width:36px;padding:0 9px;border-radius:9px;display:grid;place-items:center}
+.pill button:active{background:#ececE6}
+.pill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#zoomPill{left:calc(env(safe-area-inset-left) + 12px)}
+#zoomPct{font-variant-numeric:tabular-nums;min-width:58px}
+#statusPill{right:calc(env(safe-area-inset-right) + 12px);padding:0 12px;height:44px}
+#status::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--st,#9a9ea6);margin-right:7px;vertical-align:1px}
+.danger{color:#ff8a80}
+#selBar{position:fixed;z-index:4;display:flex;gap:2px;padding:4px;background:var(--bar);color:var(--barInk);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.2);max-width:calc(100vw - 16px)}
+#selBar button{height:38px;padding:0 10px;border-radius:9px;display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+#selBar button:active{background:var(--bar2)}
+#selBar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 20px));max-height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;background:#fff;color:var(--bar);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.panel header{display:flex;align-items:center;justify-content:space-between;padding:14px 10px 8px 18px}
+.panel h2{font-size:20px;margin:0}
+.panel .x{width:44px;height:44px;border-radius:10px;display:grid;place-items:center}
+.panel .x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.scrim{position:fixed;inset:0;background:rgba(20,22,26,.28);z-index:7}
+#tplList{overflow-y:auto;touch-action:pan-y;padding:4px 14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;-webkit-overflow-scrolling:touch}
+.tpl{position:relative;border:1px solid #e7e7e1;border-radius:12px;background:var(--paper);overflow:hidden;text-align:left}
+.tpl canvas{width:100%;aspect-ratio:4/3;display:block}
+.tpl .nm{display:block;padding:8px 10px;font-size:14px;border-top:1px solid #ecece6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl .del{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.85);color:#b4232a}
+.tpl .del svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.empty{grid-column:1/-1;color:#6b7079;padding:20px 6px;line-height:1.5;margin:0}
+#nameDlg{width:min(380px,calc(100vw - 20px));padding-bottom:16px}
+#nameDlg form{display:grid;gap:12px;padding:0 18px}
+#nameDlg input{font:inherit;font-size:16px;height:46px;border:1px solid #d6d6cf;border-radius:10px;padding:0 12px;-webkit-user-select:text;user-select:text}
+#nameDlg .row{display:flex;gap:8px;justify-content:flex-end}
+.btn{height:44px;padding:0 18px;border-radius:10px;font-weight:600}
+.btn.pri{background:var(--bar);color:#fff}
+.btn.sec{background:#efefea}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translate(-50%,20px);background:var(--bar);color:var(--barInk);padding:10px 8px 10px 16px;border-radius:12px;display:flex;gap:10px;align-items:center;opacity:0;pointer-events:none;transition:.2s;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:calc(100vw - 24px)}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:#9cc0ff;font-weight:600;padding:0 10px;height:32px;border-radius:8px;white-space:nowrap}
+#toast button:empty{display:none}
+#toastMsg{flex:1 1 auto;min-width:min(14em,50vw)}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#8c9097;pointer-events:none;transition:opacity .4s;width:min(380px,100vw);padding:0 20px}
+#hint h1{font-size:34px;line-height:1.05;margin:0 0 10px;color:#2b2e33;font-weight:700;letter-spacing:-.01em}
+#hint p{margin:4px 0;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:430px){.ib{width:36px}.sep{margin:0 2px}.bar{padding:4px;gap:1px}}
+@media(max-width:370px){.ib{width:32px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<div id="hint"><h1>Sketchfield</h1><p>Draw anywhere. Pinch with two fingers to zoom, drag with two to move around.</p><p>Two-finger tap undoes, three-finger tap redoes.</p></div>
+
+<div class="bar" id="bar" role="toolbar" aria-label="Drawing tools">
+  <button class="ib" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="ib" id="redo" title="Redo (Shift+Ctrl+Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <span class="sep"></span>
+  <button class="ib more on" id="brushBtn" title="Brushes (B)" aria-label="Brushes" aria-haspopup="menu"></button>
+  <button class="ib" id="toolEraser" title="Eraser (E)" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M8.5 19 3.8 14.3a1.5 1.5 0 0 1 0-2.1l8.4-8.4a1.5 1.5 0 0 1 2.1 0l5.9 5.9a1.5 1.5 0 0 1 0 2.1L13 19z"/><path d="M8 9.5 15 16.5"/><path d="M13 19h7"/></svg></button>
+  <button class="ib" id="toolFill" title="Paint bucket (G)" aria-label="Paint bucket"><svg viewBox="0 0 24 24"><path d="m5 11 7-7 7.5 7.5-7 7a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z"/><path d="M5.5 11.5h13.5"/><path d="M9 7.5 6.5 5"/><path d="M20.5 15.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z"/></svg></button>
+  <button class="ib more" id="shapeBtn" title="Shapes (S)" aria-label="Shapes" aria-haspopup="menu"></button>
+  <button class="ib" id="toolLasso" title="Lasso (L)" aria-label="Lasso select"><svg viewBox="0 0 24 24"><path d="M7.5 15.5C4.8 14.6 3 12.8 3 10.6 3 7 7 4 12 4s9 3 9 6.6-4 6.6-9 6.6c-.9 0-1.7-.1-2.5-.2" stroke-dasharray="2.6 2.6"/><circle cx="8" cy="17" r="1.8"/><path d="M8 18.8c0 1.3-.6 2.2-1.6 2.7"/></svg></button>
+  <span class="sep" id="sepA"></span>
+  <span class="grp" id="swatches"></span>
+  <span class="sep" id="sepB"></span>
+  <span class="grp" id="sizes"></span>
+  <button class="ib" id="styleBtn" title="Color and size" aria-label="Color and size" hidden><i><b></b></i></button>
+  <span class="sep"></span>
+  <button class="ib" id="finger" title="Draw with finger" aria-label="Draw with finger" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L4.4 16a1.5 1.5 0 0 1 2.2-2L9 16"/></svg></button>
+  <button class="ib" id="tplBtn" title="Templates (T)" aria-label="Templates"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
+  <button class="ib" id="more" title="More" aria-label="More options" aria-haspopup="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+</div>
+
+<div class="menu" id="stylePop" role="dialog" aria-label="Color and size"></div>
+<div class="menu" id="toolPop" role="menu"></div>
+<div class="menu" id="colorPop" role="dialog" aria-label="Color wheel">
+  <canvas id="wheel" width="224" height="224" aria-label="Hue and saturation"></canvas>
+  <div><div class="lbl">Brightness</div><input type="range" id="val" min="0" max="100" value="100" aria-label="Brightness"></div>
+  <div class="crow"><i id="cPrev"></i><span id="cHex">#000000</span></div>
+  <div><div class="lbl" id="recentLbl">Recent colors</div><div id="recent"></div></div>
+</div>
+
+<div class="menu" id="menu" role="menu">
+  <button id="mTpl" role="menuitem"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>Templates</button>
+  <button id="mFinger" role="menuitem" hidden><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L4.4 16a1.5 1.5 0 0 1 2.2-2L9 16"/></svg><span id="mFingerTxt">Let fingers draw</span></button>
+  <button id="mFit" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Show whole drawing</button>
+  <button id="mReset" role="menuitem"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M8.5 11h5"/></svg>Zoom to 100%</button>
+  <button id="mExport" role="menuitem"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save as PNG image</button>
+  <button id="mBackup" role="menuitem"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M12 10v7M9 14l3 3 3-3"/></svg>Save backup file</button>
+  <button id="mRestore" role="menuitem"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M12 17v-7M9 13l3-3 3 3"/></svg>Open backup file</button>
+  <input type="file" id="restoreFile" accept=".json,.sketchfield,application/json" hidden>
+  <hr>
+  <button id="mClear" role="menuitem" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Clear canvas</button>
+  <hr>
+  <div class="note" id="mNote">Your drawing and templates save automatically on this device. Save a backup file now and then to keep a copy or move it to another device.</div>
+</div>
+
+<div id="selBar" hidden>
+  <button id="sDup"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Duplicate</button>
+  <button id="sTpl"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Save template</button>
+  <button id="sDel" class="danger"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<section class="panel" id="tplPanel" hidden aria-label="Templates">
+  <header><h2>Templates</h2><button class="x" id="tplClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div id="tplList"></div>
+</section>
+<section class="panel" id="nameDlg" hidden aria-label="Save template">
+  <header><h2>Save as template</h2></header>
+  <form id="nameForm"><input id="nameIn" maxlength="60" autocomplete="off" aria-label="Template name"><div class="row"><button type="button" class="btn sec" id="nameCancel">Cancel</button><button class="btn pri">Save</button></div></form>
+</section>
+
+<div class="pill" id="zoomPill">
+  <button id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+  <button id="zoomPct" title="Zoom to 100%">100%</button>
+  <button id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+</div>
+<div class="pill" id="statusPill"><span id="status">Loading…</span></div>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn"></button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), stage = $('stage'), ctx = cv.getContext('2d');
+const COLORS = ['#1d1e20','#7d828b','#e5484d','#f08c1a','#e9b500','#2f9e5a','#2f74e0','#8250df'];
+const SIZES = {pen: [2, 5, 12], soft: [14, 36, 80], eraser: [12, 30, 70]};
+const MAX_POINTS = 6000, MIN_ZOOM = 0.002, MAX_ZOOM = 1e7, UNDO_LIMIT = 300;
+const HEX = /^#[0-9a-f]{6}$/i;
+const PAPER = [251, 251, 249];
+
+const ICON = {
+  pen: '<svg viewBox="0 0 24 24"><path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></svg>',
+  shade: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-6.5 6.5L7.5 10.5z"/><path d="M7.5 10.5 4 18l2 2 7.5-3.5"/><circle cx="5" cy="19" r=".6"/></svg>',
+  blend: '<svg viewBox="0 0 24 24"><path d="M9 14V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5V10a1.5 1.5 0 0 1 3 0v2"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V15a5 5 0 0 1-5 5h-1a5 5 0 0 1-4-2l-2-3"/><path d="M3 21c2-1 3-1 5 0" stroke-dasharray="1.5 2"/></svg>',
+  line: '<svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></svg>',
+  rect: '<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>',
+  ellipse: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>',
+  triangle: '<svg viewBox="0 0 24 24"><path d="M12 4.5 20.5 19h-17z"/></svg>',
+  diamond: '<svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z"/></svg>'
+};
+const BRUSHES = [['pen', 'Pen'], ['shade', 'Shader'], ['blend', 'Blender']];
+const SHAPES = [['line', 'Line'], ['arrow', 'Arrow'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star']];
+
+// ---------- state ----------
+// item kinds (k): pen (default; legacy eraser strokes have e:1), shade, blend (cs = color per point),
+// shape (t = type, p = two corners), fill (img = PNG data URL, p = two corners).
+// Items are never edited in place: every change makes new objects, so undo can keep old lists.
+let strokes = [];
+let undoStack = [], redoStack = [];
+let view = {x: 0, y: 0, s: 1};
+let tool = 'pen', brush = 'pen', shapeKind = 'rect', color = COLORS[0];
+let sizeIdx = {pen: 1, soft: 1, eraser: 1};
+let recent = [];
+let fingerDraws = true, penSeen = false;
+let dpr = 1, W = 0, H = 0, changeTick = 0;
+let selection = new Set();
+let live = null;
+
+const prefsKey = 'sketchfield.prefs.v1';
+try {
+  const p = JSON.parse(localStorage.getItem(prefsKey) || 'null');
+  if (p) {
+    if (HEX.test(p.color)) color = p.color;
+    if (p.sizeIdx in SIZES.pen) sizeIdx.pen = p.sizeIdx;
+    if (p.eraserIdx in SIZES.eraser) sizeIdx.eraser = p.eraserIdx;
+    if (p.sizes) for (const f in sizeIdx) if (p.sizes[f] in SIZES[f]) sizeIdx[f] = p.sizes[f];
+    if (BRUSHES.some(b => b[0] === p.brush)) brush = tool = p.brush;
+    if (SHAPES.some(b => b[0] === p.shapeKind)) shapeKind = p.shapeKind;
+    if (Array.isArray(p.recent)) recent = p.recent.filter(c => HEX.test(c)).slice(0, 10);
+    if (typeof p.fingerDraws === 'boolean') fingerDraws = p.fingerDraws;
+    if (p.penSeen) penSeen = true;
+    if (p.view && isFinite(p.view.s) && isFinite(p.view.x) && isFinite(p.view.y)) view = p.view;
+  }
+} catch (e) {}
+function savePrefs() {
+  try { localStorage.setItem(prefsKey, JSON.stringify({color, sizes: sizeIdx, brush, shapeKind, recent, fingerDraws, penSeen, view})); } catch (e) {}
+}
+
+// ---------- geometry ----------
+const K = s => s.k || 'pen';
+const family = t => t === 'eraser' ? 'eraser' : (t === 'shade' || t === 'blend') ? 'soft' : 'pen';
+const curSize = () => SIZES[family(tool)][sizeIdx[family(tool)]];
+function arrowHead(s) { const p = s.p, L = Math.hypot(p[3] - p[0], p[4] - p[1]); return Math.min(L * 0.45, Math.max(s.w * 4.5, L * 0.18)); }
+function fin(s) {
+  const p = s.p; let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i+1]; if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; }
+  let r = K(s) === 'fill' ? 0 : s.w;
+  if (K(s) === 'shape' && s.t === 'arrow') r += arrowHead(s);
+  s.b = [a - r, b - r, c + r, d + r]; return s;
+}
+function clone(s, ch) { const n = {...s, ...ch}; delete n.b; return fin(n); }
+const toWorld = (sx, sy) => [(sx - view.x) / view.s, (sy - view.y) / view.s];
+const widthAt = (s, pr) => s.e ? s.w : s.w * (0.25 + 0.95 * pr);
+let dec = 2;
+const setDec = () => { dec = Math.min(12, Math.max(2, Math.ceil(Math.log10(view.s * 40)))); };
+const rc = v => +v.toFixed(dec);
+const rp = v => Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
+    const xi = poly[i], yi = poly[i+1], xj = poly[j], yj = poly[j+1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function distToSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx - px, qy = ay + t * dy - py; return Math.sqrt(qx * qx + qy * qy);
+}
+// shape outlines as polylines [[x,y,x,y...], ...] in world units
+function shapeLines(s) {
+  const [x0, y0, , x1, y1] = s.p, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2;
+  const l = Math.min(x0, x1), r = Math.max(x0, x1), t = Math.min(y0, y1), b = Math.max(y0, y1);
+  switch (s.t) {
+    case 'line': return [[x0, y0, x1, y1]];
+    case 'arrow': {
+      const a = Math.atan2(y1 - y0, x1 - x0), h = arrowHead(s), sp = 0.48;
+      return [[x0, y0, x1, y1], [x1 - h * Math.cos(a - sp), y1 - h * Math.sin(a - sp), x1, y1, x1 - h * Math.cos(a + sp), y1 - h * Math.sin(a + sp)]];
+    }
+    case 'rect': return [[l, t, r, t, r, b, l, b, l, t]];
+    case 'triangle': return [[cx, t, r, b, l, b, cx, t]];
+    case 'diamond': return [[cx, t, r, cy, cx, b, l, cy, cx, t]];
+    case 'star': {
+      const o = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.42 : 1; o.push(cx + Math.cos(a) * rx * k, cy + ry * 0.1 + Math.sin(a) * ry * k * 1.05); }
+      return [o];
+    }
+    default: { const o = [], n = 72; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; o.push(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); } return [o]; }
+  }
+}
+function hitPoints(s) {
+  const k = K(s);
+  if (k === 'shape') { const o = []; for (const l of shapeLines(s)) o.push(...l); return o; }
+  if (k === 'fill') return [(s.p[0] + s.p[3]) / 2, (s.p[1] + s.p[4]) / 2];
+  const o = [], st = Math.max(1, Math.floor(s.p.length / 3 / 60)) * 3;
+  for (let i = 0; i < s.p.length; i += st) o.push(s.p[i], s.p[i+1]);
+  return o;
+}
+
+// ---------- rendering ----------
+// Points are mapped to screen in JS (double precision), so deep zoom stays sharp. m: device px = world*m.s + (m.x, m.y)
+let M = {s: 1, x: 0, y: 0};
+function screenMap() { M = {s: dpr * view.s, x: dpr * view.x, y: dpr * view.y}; return M; }
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  syncLayout(); render();
+}
+function baseStyle(c, col, erase) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.setLineDash([]);
+  c.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  c.strokeStyle = c.fillStyle = erase ? '#000' : col;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+}
+function drawSeg(c, s, i, m) {
+  const p = s.p, j = (i - 1) * 3, k = i * 3, S = m.s, X = m.x, Y = m.y;
+  let sx, sy;
+  if (i === 1) { sx = p[0]; sy = p[1]; } else { sx = (p[j-3] + p[j]) / 2; sy = (p[j-2] + p[j+1]) / 2; }
+  const ex = (p[j] + p[k]) / 2, ey = (p[j+1] + p[k+1]) / 2;
+  c.lineWidth = widthAt(s, (p[j+2] + p[k+2]) / 2) * S;
+  c.beginPath(); c.moveTo(sx * S + X, sy * S + Y); c.quadraticCurveTo(p[j] * S + X, p[j+1] * S + Y, ex * S + X, ey * S + Y); c.stroke();
+}
+function drawTail(c, s, m) {
+  const p = s.p, n = p.length / 3, S = m.s, X = m.x, Y = m.y;
+  if (n === 1) { c.beginPath(); c.arc(p[0] * S + X, p[1] * S + Y, widthAt(s, p[2]) * S / 2, 0, Math.PI * 2); c.fill(); return; }
+  const j = (n - 2) * 3, k = (n - 1) * 3;
+  c.lineWidth = widthAt(s, p[k+2]) * S;
+  c.beginPath(); c.moveTo((p[j] + p[k]) / 2 * S + X, (p[j+1] + p[k+1]) / 2 * S + Y); c.lineTo(p[k] * S + X, p[k+1] * S + Y); c.stroke();
+}
+// soft dab brushes (shader, blender)
+const sprites = new Map();
+function sprite(col) {
+  let sp = sprites.get(col); if (sp) return sp;
+  if (sprites.size > 400) sprites.clear();
+  sp = document.createElement('canvas'); sp.width = sp.height = 64;
+  const g = sp.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const [r, gg, b] = hexRgb(col);
+  gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(0.45, `rgba(${r},${gg},${b},.75)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); sprites.set(col, sp); return sp;
+}
+function dabAlpha(s, pr) { return K(s) === 'blend' ? 0.32 * (0.45 + 0.55 * pr) : 0.07 * (0.3 + 0.9 * pr); }
+function dabSpacing(s, m) { return Math.max(s.w * 0.12, 0.6 / m.s); }
+function dab(c, s, x, y, pr, col, m) {
+  const R = s.w / 2 * (0.55 + 0.45 * pr) * m.s;
+  c.globalAlpha = dabAlpha(s, pr);
+  c.drawImage(sprite(col), x * m.s + m.x - R, y * m.s + m.y - R, R * 2, R * 2);
+}
+// draws dabs along segment i-1 -> i, continuing the spacing remainder kept in st
+function dabSeg(c, s, i, m, st) {
+  const p = s.p, j = (i - 1) * 3, k = i * 3, sp = dabSpacing(s, m);
+  const col = K(s) === 'blend' ? s.cs[i] : s.c;
+  const dx = p[k] - p[j], dy = p[k+1] - p[j+1], L = Math.hypot(dx, dy);
+  let t = st.rem;
+  while (t <= L) {
+    const f = L ? t / L : 0;
+    dab(c, s, p[j] + dx * f, p[j+1] + dy * f, p[j+2] + (p[k+2] - p[j+2]) * f, col, m);
+    t += sp;
+  }
+  st.rem = t - L;
+}
+function drawDabs(c, s, m) {
+  baseStyle(c, '#000', false);
+  const p = s.p, n = p.length / 3;
+  dab(c, s, p[0], p[1], p[2], K(s) === 'blend' ? s.cs[0] : s.c, m);
+  const st = {rem: dabSpacing(s, m)};
+  for (let i = 1; i < n; i++) dabSeg(c, s, i, m, st);
+  c.globalAlpha = 1;
+}
+function drawShape(c, s, m) {
+  baseStyle(c, s.c, false);
+  c.lineWidth = s.w * m.s;
+  for (const l of shapeLines(s)) {
+    c.beginPath(); c.moveTo(l[0] * m.s + m.x, l[1] * m.s + m.y);
+    for (let i = 2; i < l.length; i += 2) c.lineTo(l[i] * m.s + m.x, l[i+1] * m.s + m.y);
+    c.stroke();
+  }
+}
+const imgCache = new Map();
+function getImg(src) {
+  let im = imgCache.get(src);
+  if (!im) { im = new Image(); im.onload = () => requestRender(); im.src = src; imgCache.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function drawFill(c, s, m) {
+  const im = getImg(s.img); if (!im) return;
+  baseStyle(c, s.c, false);
+  const x0 = Math.min(s.p[0], s.p[3]) * m.s + m.x, y0 = Math.min(s.p[1], s.p[4]) * m.s + m.y;
+  c.imageSmoothingEnabled = true;
+  c.drawImage(im, x0, y0, Math.abs(s.p[3] - s.p[0]) * m.s, Math.abs(s.p[4] - s.p[1]) * m.s);
+}
+function drawItem(c, s, m, withTail = true) {
+  const k = K(s);
+  if (k === 'pen') {
+    baseStyle(c, s.c, s.e);
+    const n = s.p.length / 3;
+    for (let i = 1; i < n; i++) drawSeg(c, s, i, m);
+    if (withTail) drawTail(c, s, m);
+  } else if (k === 'shade' || k === 'blend') drawDabs(c, s, m);
+  else if (k === 'shape') drawShape(c, s, m);
+  else if (k === 'fill') drawFill(c, s, m);
+}
+// Fills always sit beneath the ink, in the order they were made.
+function drawAll(c, list, m, cull, swap) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const s0 of list) {
+      if ((K(s0) === 'fill') !== (pass === 0)) continue;
+      const s = swap && swap.get(s0) || s0;
+      if (cull) { const b = s.b; if (b[2] < cull[0] || b[0] > cull[2] || b[3] < cull[1] || b[1] > cull[3]) continue; }
+      drawItem(c, s, m);
+    }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+// the selection as it looks right now (moved or resized while dragging)
+let previewMap = null;
+function xformItem(s, T) {
+  const sx = T.sx, sy = T.sy, f = Math.sqrt(Math.abs(sx * sy)), k = K(s);
+  const p = s.p.map((v, i) => i % 3 === 0 ? +(T.ax + (v - T.ax) * sx + T.dx).toFixed(dec + 2) : i % 3 === 1 ? +(T.ay + (v - T.ay) * sy + T.dy).toFixed(dec + 2) : v);
+  return clone(s, {p, w: k === 'shape' || k === 'fill' ? s.w : +(s.w * f).toPrecision(4)});
+}
+function selItems() {
+  if (live && live.kind === 'xform') {
+    if (!previewMap || previewMap.T !== live.T) { previewMap = new Map(); previewMap.T = live.T; for (const s of selection) previewMap.set(s, xformItem(s, live.T)); }
+    return [...previewMap.values()];
+  }
+  return [...selection];
+}
+function boundsOf(items) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const s of items) { if (s.e) continue; a = Math.min(a, s.b[0]); b = Math.min(b, s.b[1]); c = Math.max(c, s.b[2]); d = Math.max(d, s.b[3]); }
+  return a === Infinity ? null : [a, b, c, d];
+}
+function selScreenRect() {
+  if (!selection.size) return null;
+  const bb = boundsOf(selItems()); if (!bb) return null;
+  const pad = 10;
+  return [bb[0] * view.s + view.x - pad, bb[1] * view.s + view.y - pad, bb[2] * view.s + view.x + pad, bb[3] * view.s + view.y + pad];
+}
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const m = screenMap();
+  const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(W, H);
+  let swap = null;
+  if (live && live.kind === 'xform') { selItems(); swap = previewMap; }
+  drawAll(ctx, strokes, m, [x0, y0, x1, y1], swap);
+  if (live && live.kind === 'pen') drawItem(ctx, live.s, m, false);
+  if (live && (live.kind === 'shade' || live.kind === 'blend')) drawDabs(ctx, live.s, m);
+  if (live && live.kind === 'shape') drawItem(ctx, live.s, m);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (live && live.kind === 'lasso' && live.pts.length > 2) {
+    const q = live.pts;
+    ctx.beginPath(); ctx.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) ctx.lineTo(q[i], q[i+1]); ctx.closePath();
+    ctx.fillStyle = 'rgba(61,124,255,.06)'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#3d7cff'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const r = selScreenRect();
+  if (r) {
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#3d7cff'; ctx.setLineDash([6, 5]);
+    ctx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); ctx.setLineDash([]);
+    for (const [hx, hy] of corners(r)) { ctx.fillStyle = '#fff'; ctx.fillRect(hx - 6, hy - 6, 12, 12); ctx.strokeStyle = '#3d7cff'; ctx.lineWidth = 2; ctx.strokeRect(hx - 6, hy - 6, 12, 12); }
+  }
+  placeSelBar(r);
+  if (live && live.kind === 'erase' && live.cx != null) {
+    ctx.beginPath(); ctx.arc(live.cx, live.cy, curSize() / 2, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(31,33,36,.55)'; ctx.stroke();
+  }
+  let g = 24 * view.s; while (g < 12) g *= 4; while (g > 96) g /= 4;
+  stage.style.backgroundSize = g + 'px ' + g + 'px';
+  stage.style.backgroundPosition = (view.x % g - g / 2) + 'px ' + (view.y % g - g / 2) + 'px';
+  $('zoomPct').textContent = zoomLabel(view.s);
+}
+const corners = r => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
+function zoomLabel(s) { const pct = s * 100; return pct < 1 ? pct.toFixed(1) + '%' : pct < 10000 ? Math.round(pct) + '%' : compact.format(s) + '×'; }
+let rafPending = false;
+function requestRender() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; render(); }); } }
+
+// ---------- colors ----------
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+function hsvToRgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5) * 255, f(3) * 255, f(1) * 255];
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+
+// ---------- history ----------
+function commit(op) { undoStack.push(op); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); redoStack = []; changed(); }
+function setStrokes(next) { const prev = strokes; strokes = next; commit({t: 'snap', prev, next}); }
+function undo() {
+  const op = undoStack.pop(); if (!op) return;
+  clearSel(false);
+  if (op.t === 'add') strokes.pop(); else strokes = op.prev;
+  redoStack.push(op); changed(); render();
+}
+function redo() {
+  const op = redoStack.pop(); if (!op) return;
+  clearSel(false);
+  if (op.t === 'add') strokes.push(op.s); else strokes = op.next;
+  undoStack.push(op); changed(); render();
+}
+function changed() {
+  changeTick++;
+  $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
+  updateHint(); scheduleSave();
+}
+function updateHint() { $('hint').style.opacity = strokes.length || live ? 0 : 1; }
+
+// ---------- pen ----------
+function pressureOf(e) { return e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.55; }
+function startPen(e) {
+  setDec();
+  const [x, y] = toWorld(e.clientX, e.clientY), pr = pressureOf(e);
+  live = {kind: 'pen', id: e.pointerId, type: e.pointerType, pr, s: {c: color, w: +(curSize() / view.s).toPrecision(4), e: 0, p: [rc(x), rc(y), rp(pr)]}};
+  updateHint();
+}
+function addPoint(ev) {
+  const s = live.s, p = s.p;
+  if (p.length / 3 >= MAX_POINTS) return false;
+  const [x, y] = toWorld(ev.clientX, ev.clientY), n = p.length;
+  const dx = (x - p[n-3]) * view.s, dy = (y - p[n-2]) * view.s;
+  if (dx * dx + dy * dy < 0.8) return false;
+  live.pr = live.pr * 0.55 + pressureOf(ev) * 0.45;
+  p.push(rc(x), rc(y), rp(live.pr));
+  return true;
+}
+function movePen(ev) { if (addPoint(ev)) { baseStyle(ctx, live.s.c, false); drawSeg(ctx, live.s, live.s.p.length / 3 - 1, M); } }
+function endPen() {
+  const s = live.s; live = null;
+  baseStyle(ctx, s.c, false); drawTail(ctx, s, M);
+  fin(s); strokes.push(s); commit({t: 'add', s});
+}
+
+// ---------- shader and blender ----------
+function sampleAt(sx, sy, rad) {
+  const n = Math.max(1, Math.min(4, Math.round(rad * dpr * 0.35)));
+  const x = Math.round(sx * dpr) - n, y = Math.round(sy * dpr) - n, sz = n * 2 + 1;
+  let d;
+  try { d = ctx.getImageData(Math.max(0, x), Math.max(0, y), sz, sz).data; } catch (e) { return PAPER.slice(); }
+  let r = 0, g = 0, b = 0, c = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i+3] / 255;
+    r += d[i] * a + PAPER[0] * (1 - a); g += d[i+1] * a + PAPER[1] * (1 - a); b += d[i+2] * a + PAPER[2] * (1 - a); c++;
+  }
+  return c ? [r / c, g / c, b / c] : PAPER.slice();
+}
+function startSoft(e) {
+  setDec(); screenMap();
+  const [x, y] = toWorld(e.clientX, e.clientY), pr = pressureOf(e), k = tool;
+  const s = {k, w: +(curSize() / view.s).toPrecision(4), p: [rc(x), rc(y), rp(pr)]};
+  if (k === 'shade') s.c = color;
+  else s.cs = [rgbHex(...sampleAt(e.clientX, e.clientY, curSize() / 2))];
+  live = {kind: k, id: e.pointerId, type: e.pointerType, pr, s, carry: k === 'blend' ? hexRgb(s.cs[0]) : null, st: {rem: dabSpacing(s, M)}};
+  baseStyle(ctx, '#000', false); dab(ctx, s, s.p[0], s.p[1], s.p[2], k === 'blend' ? s.cs[0] : s.c, M); ctx.globalAlpha = 1;
+  updateHint();
+}
+function moveSoft(ev) {
+  const s = live.s;
+  if (s.k === 'blend') {
+    // sample before the point is added, so the blender picks up what is under it
+    const p = s.p, [x, y] = toWorld(ev.clientX, ev.clientY), n = p.length;
+    if (((x - p[n-3]) ** 2 + (y - p[n-2]) ** 2) * view.s * view.s < 0.8) return;
+    const smp = sampleAt(ev.clientX, ev.clientY, curSize() / 2), c = live.carry;
+    for (let i = 0; i < 3; i++) c[i] = c[i] * 0.72 + smp[i] * 0.28;
+    if (!addPoint(ev)) return;
+    s.cs.push(rgbHex(...c));
+  } else if (!addPoint(ev)) return;
+  baseStyle(ctx, '#000', false);
+  dabSeg(ctx, s, s.p.length / 3 - 1, M, live.st); ctx.globalAlpha = 1;
+}
+function endSoft() { const s = live.s; live = null; fin(s); strokes.push(s); commit({t: 'add', s}); render(); }
+
+// ---------- shapes ----------
+function startShape(e) {
+  setDec();
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  live = {kind: 'shape', id: e.pointerId, type: e.pointerType, s: fin({k: 'shape', t: shapeKind, c: color, w: +(curSize() / view.s).toPrecision(4), p: [rc(x), rc(y), 0, rc(x), rc(y), 0]})};
+  updateHint();
+}
+function moveShape(ev) { const [x, y] = toWorld(ev.clientX, ev.clientY), p = live.s.p; p[3] = rc(x); p[4] = rc(y); fin(live.s); requestRender(); }
+function endShape() {
+  const s = live.s, small = Math.hypot((s.p[3] - s.p[0]) * view.s, (s.p[4] - s.p[1]) * view.s) < 8;
+  live = null;
+  if (small) {
+    // a tap drops a ready-made shape at a comfortable size
+    const h = 60 / view.s, cx = s.p[0], cy = s.p[1];
+    s.p = s.t === 'line' || s.t === 'arrow' ? [rc(cx - h), rc(cy), 0, rc(cx + h), rc(cy), 0] : [rc(cx - h), rc(cy - h * 0.8), 0, rc(cx + h), rc(cy + h * 0.8), 0];
+  } else if (s.t !== 'line' && s.t !== 'arrow') {
+    s.p = [Math.min(s.p[0], s.p[3]), Math.min(s.p[1], s.p[4]), 0, Math.max(s.p[0], s.p[3]), Math.max(s.p[1], s.p[4]), 0];
+  }
+  fin(s); strokes.push(s); commit({t: 'add', s});
+  selection = new Set([s]); render();
+}
+
+// ---------- paint bucket ----------
+function bucket(e) {
+  const w = Math.ceil(W), h = Math.ceil(H);
+  const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+  const c = oc.getContext('2d');
+  drawAll(c, strokes.filter(s => K(s) !== 'fill' && !s.e), {s: view.s, x: view.x, y: view.y}, null);
+  const data = c.getImageData(0, 0, w, h).data;
+  const n = w * h, wall = new Uint8Array(n);
+  for (let i = 0; i < n; i++) wall[i] = data[i * 4 + 3] > 40 ? 1 : 0;
+  const sx = Math.floor(e.clientX), sy = Math.floor(e.clientY);
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+  if (wall[sy * w + sx]) return toast('Tap inside a closed shape to fill it.');
+  const mask = new Uint8Array(n), stack = [sx, sy];
+  let leak = false;
+  const open = i => !wall[i] && !mask[i];
+  while (stack.length && !leak) {
+    const y = stack.pop(), x0 = stack.pop();
+    if (!open(y * w + x0)) continue;
+    let x = x0; while (x > 0 && open(y * w + x - 1)) x--;
+    let up = false, down = false;
+    for (; x < w && open(y * w + x); x++) {
+      const i = y * w + x; mask[i] = 1;
+      if (x === 0 || x === w - 1 || y === 0 || y === h - 1) { leak = true; break; }
+      const ou = open(i - w); if (ou && !up) { stack.push(x, y - 1); up = true; } else if (!ou) up = false;
+      const od = open(i + w); if (od && !down) { stack.push(x, y + 1); down = true; } else if (!od) down = false;
+    }
+  }
+  if (leak) return toast('That area isn’t closed, so the paint would spill. Close the gap, or zoom out if the shape goes off screen.');
+  // grow the fill a little so it tucks under the lines around it
+  let mk = mask;
+  for (let pass = 0; pass < 2; pass++) {
+    const nx = mk.slice();
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!mk[i] && (mk[i-1] || mk[i+1] || mk[i-w] || mk[i+w])) nx[i] = 1; }
+    mk = nx;
+  }
+  let a = w, b = h, cc = -1, d = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mk[y * w + x]) { if (x < a) a = x; if (x > cc) cc = x; if (y < b) b = y; if (y > d) d = y; }
+  const bw = cc - a + 1, bh = d - b + 1;
+  const out = document.createElement('canvas'); out.width = bw; out.height = bh;
+  const o = out.getContext('2d'), id = o.createImageData(bw, bh), [R, G, B] = hexRgb(color);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (mk[(y + b) * w + x + a]) { const j = (y * bw + x) * 4; id.data[j] = R; id.data[j+1] = G; id.data[j+2] = B; id.data[j+3] = 255; }
+  o.putImageData(id, 0, 0);
+  let url = out.toDataURL('image/png'), f = 1;
+  while (url.length > 170000 && f < 16) {
+    f *= 2; const sm = document.createElement('canvas'); sm.width = Math.max(1, Math.ceil(bw / f)); sm.height = Math.max(1, Math.ceil(bh / f));
+    sm.getContext('2d').drawImage(out, 0, 0, sm.width, sm.height); url = sm.toDataURL('image/png');
+  }
+  setDec();
+  const [wx0, wy0] = toWorld(a, b), [wx1, wy1] = toWorld(cc + 1, d + 1);
+  const s = fin({k: 'fill', c: color, w: 0, p: [rc(wx0), rc(wy0), 0, rc(wx1), rc(wy1), 0], img: url});
+  strokes.push(s); commit({t: 'add', s}); render();
+}
+const alphaCache = new WeakMap();
+function fillAlphaAt(s, wx, wy) {
+  const im = getImg(s.img); if (!im) return 0;
+  let d = alphaCache.get(im);
+  if (!d) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); d = {w: c.width, h: c.height, a: g.getImageData(0, 0, c.width, c.height).data}; alphaCache.set(im, d); }
+  const x0 = Math.min(s.p[0], s.p[3]), y0 = Math.min(s.p[1], s.p[4]);
+  const u = Math.floor((wx - x0) / Math.abs(s.p[3] - s.p[0]) * d.w), v = Math.floor((wy - y0) / Math.abs(s.p[4] - s.p[1]) * d.h);
+  if (u < 0 || v < 0 || u >= d.w || v >= d.h) return 0;
+  return d.a[(v * d.w + u) * 4 + 3];
+}
+function tintFill(s, col) {
+  const im = getImg(s.img); if (!im) return s;
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  return clone(s, {c: col, img: c.toDataURL('image/png')});
+}
+
+// ---------- eraser: cuts ink out of strokes, removes fills it touches ----------
+function startErase(e) {
+  setDec();
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  live = {kind: 'erase', id: e.pointerId, type: e.pointerType, prev: strokes, lx: x, ly: y, cx: e.clientX, cy: e.clientY};
+  eraseSeg(x, y, x, y);
+}
+function moveErase(ev) {
+  const [x, y] = toWorld(ev.clientX, ev.clientY);
+  eraseSeg(live.lx, live.ly, x, y);
+  live.lx = x; live.ly = y; live.cx = ev.clientX; live.cy = ev.clientY;
+}
+function eraseSeg(ax, ay, bx, by) {
+  const r = curSize() / 2 / view.s;
+  const sx0 = Math.min(ax, bx) - r, sy0 = Math.min(ay, by) - r, sx1 = Math.max(ax, bx) + r, sy1 = Math.max(ay, by) + r;
+  let out = null;
+  for (let idx = 0; idx < strokes.length; idx++) {
+    const s = strokes[idx], b = s.b, k = K(s);
+    let pieces = null;
+    if (!s.e && !(b[2] < sx0 || b[0] > sx1 || b[3] < sy0 || b[1] > sy1)) {
+      if (k === 'fill') { if (fillAlphaAt(s, ax, ay) > 0 || fillAlphaAt(s, bx, by) > 0) pieces = []; }
+      else if (k === 'shape') {
+        const parts = shapeLines(s).map(l => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(l[i], l[i+1], 0.79); return fin({c: s.c, w: s.w, e: 0, p}); });
+        const cut = parts.map(q => cutStroke(q, ax, ay, bx, by, r));
+        if (cut.some(x => x)) { pieces = []; cut.forEach((x, i) => pieces.push(...(x || [parts[i]]))); }
+      } else pieces = cutStroke(s, ax, ay, bx, by, r);
+    }
+    if (pieces && !out) out = strokes.slice(0, idx);
+    if (out) { if (pieces) out.push(...pieces); else out.push(s); }
+  }
+  if (out) { strokes = out; if (selection.size) clearSel(false); }
+  requestRender();
+}
+function cutStroke(s, ax, ay, bx, by, r) {
+  const p = s.p, n = p.length / 3, hitR = r + s.w * (K(s) === 'pen' ? 0.35 : 0.25), step = Math.max(r * 0.6, 1e-12), cs = s.cs;
+  const pts = []; // x, y, pressure, original point index
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      const px = p[i*3-3], py = p[i*3-2], qx = p[i*3], qy = p[i*3+1], L = Math.hypot(qx - px, qy - py);
+      if (L > step) {
+        const kk = Math.min(200, Math.ceil(L / step));
+        for (let j = 1; j < kk; j++) { const t = j / kk; pts.push(px + (qx - px) * t, py + (qy - py) * t, p[i*3-1] + (p[i*3+2] - p[i*3-1]) * t, i); }
+      }
+    }
+    pts.push(p[i*3], p[i*3+1], p[i*3+2], i);
+  }
+  let hit = false; const keep = [];
+  for (let i = 0; i < pts.length; i += 4) { const h = distToSeg(pts[i], pts[i+1], ax, ay, bx, by) < hitR; keep.push(!h); if (h) hit = true; }
+  if (!hit) return null;
+  const pieces = []; let cur = [], cc = [];
+  const flush = () => {
+    if (cur.length >= 6) { const q = {...s, p: cur.map(v => +v.toFixed(dec + 2))}; delete q.b; if (cs) q.cs = cc; pieces.push(fin(q)); }
+    cur = []; cc = [];
+  };
+  for (let i = 0, k = 0; i < pts.length; i += 4, k++) { if (keep[k]) { cur.push(pts[i], pts[i+1], pts[i+2]); if (cs) cc.push(cs[pts[i+3]]); } else flush(); }
+  flush();
+  return pieces;
+}
+function endErase() { const prev = live.prev; live = null; if (strokes !== prev) commit({t: 'snap', prev, next: strokes}); render(); }
+
+// ---------- selection: lasso, move, resize ----------
+function hitHandle(x, y) {
+  const r = selScreenRect(); if (!r) return -1;
+  const cs = corners(r);
+  for (let i = 0; i < 4; i++) if (Math.abs(x - cs[i][0]) < 22 && Math.abs(y - cs[i][1]) < 22) return i;
+  return -1;
+}
+const insideSel = e => { const r = selScreenRect(); return r && e.clientX >= r[0] && e.clientX <= r[2] && e.clientY >= r[1] && e.clientY <= r[3]; };
+function startXform(e, handle) {
+  setDec();
+  const bb = boundsOf([...selection]);
+  const cs = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]];
+  const T = {ax: 0, ay: 0, sx: 1, sy: 1, dx: 0, dy: 0};
+  live = {kind: 'xform', id: e.pointerId, type: e.pointerType, handle, sx: e.clientX, sy: e.clientY, T};
+  if (handle >= 0) { const o = cs[(handle + 2) % 4]; T.ax = o[0]; T.ay = o[1]; live.grab = cs[handle]; }
+  $('selBar').hidden = true;
+}
+function moveXform(ev) {
+  const L = live, T = {...L.T};
+  if (L.handle < 0) { T.dx = (ev.clientX - L.sx) / view.s; T.dy = (ev.clientY - L.sy) / view.s; }
+  else {
+    const [x, y] = toWorld(ev.clientX, ev.clientY), gx = L.grab[0] - T.ax, gy = L.grab[1] - T.ay;
+    T.sx = gx ? Math.max(0.02, (x - T.ax) / gx) : 1; T.sy = gy ? Math.max(0.02, (y - T.ay) / gy) : 1;
+  }
+  L.T = T; requestRender();
+}
+function endXform() {
+  const T = live.T; live = null; previewMap = null;
+  if (T.sx === 1 && T.sy === 1 && Math.abs(T.dx * view.s) + Math.abs(T.dy * view.s) < 2) { render(); return; }
+  replaceSel(s => xformItem(s, T));
+}
+function startLasso(e) { clearSel(false); live = {kind: 'lasso', id: e.pointerId, type: e.pointerType, pts: [e.clientX, e.clientY]}; requestRender(); }
+function moveLasso(ev) {
+  const q = live.pts, n = q.length;
+  if (Math.hypot(ev.clientX - q[n-2], ev.clientY - q[n-1]) < 3) return;
+  q.push(ev.clientX, ev.clientY); requestRender();
+}
+function endLasso() {
+  const q = live.pts; live = null;
+  if (q.length >= 8) {
+    const poly = []; for (let i = 0; i < q.length; i += 2) poly.push(...toWorld(q[i], q[i+1]));
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    for (let i = 0; i < poly.length; i += 2) { a = Math.min(a, poly[i]); c = Math.max(c, poly[i]); b = Math.min(b, poly[i+1]); d = Math.max(d, poly[i+1]); }
+    for (const s of strokes) {
+      if (s.b[2] < a || s.b[0] > c || s.b[3] < b || s.b[1] > d) continue;
+      const hp = hitPoints(s); let inside = 0, total = 0;
+      for (let i = 0; i < hp.length; i += 2) { total++; if (inPoly(hp[i], hp[i+1], poly)) inside++; }
+      if (total && inside / total >= 0.5) selection.add(s);
+    }
+  }
+  render();
+}
+function replaceSel(fn) {
+  const map = new Map(); const next = strokes.map(s => { if (!selection.has(s)) return s; const n = fn(s); map.set(s, n); return n; });
+  setStrokes(next); selection = new Set(map.values()); render();
+}
+function clearSel(draw = true) { if (!selection.size) return; selection = new Set(); if (draw) render(); else placeSelBar(null); }
+function placeSelBar(r) {
+  const bar = $('selBar');
+  if (!r || (live && live.kind === 'xform')) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const bw = bar.offsetWidth, bh = bar.offsetHeight, top0 = $('bar').getBoundingClientRect().bottom + 8;
+  let x = (r[0] + r[2]) / 2 - bw / 2, y = r[1] - bh - 14;
+  if (y < top0) y = r[3] + 14;
+  if (y + bh > H - 70) y = Math.max(top0, Math.min(H - 70 - bh, r[1] + 14));
+  bar.style.left = Math.max(8, Math.min(W - bw - 8, x)) + 'px'; bar.style.top = y + 'px';
+}
+$('sDel').onclick = () => {
+  if (!selection.size) return;
+  const n = selection.size; setStrokes(strokes.filter(s => !selection.has(s))); selection = new Set(); render();
+  toast(n === 1 ? 'Deleted 1 item.' : `Deleted ${n} items.`, 'Undo', undo);
+};
+$('sDup').onclick = () => {
+  if (!selection.size) return;
+  setDec();
+  const off = 24 / view.s, T = {ax: 0, ay: 0, sx: 1, sy: 1, dx: off, dy: off};
+  const copies = strokes.filter(s => selection.has(s)).map(s => xformItem(s, T));
+  setStrokes(strokes.concat(copies)); selection = new Set(copies); render();
+};
+
+// ---------- action dispatch ----------
+function startAction(e) {
+  if (selection.size) {
+    const h = hitHandle(e.clientX, e.clientY);
+    if (h >= 0) return startXform(e, h);
+    if ((tool === 'lasso' || tool === 'shape') && insideSel(e)) return startXform(e, -1);
+    clearSel(false);
+  }
+  if (tool === 'pen') startPen(e);
+  else if (tool === 'shade' || tool === 'blend') startSoft(e);
+  else if (tool === 'eraser') startErase(e);
+  else if (tool === 'shape') startShape(e);
+  else if (tool === 'lasso') startLasso(e);
+  else if (tool === 'fill') bucket(e);
+}
+function moveAction(ev) {
+  const k = live.kind;
+  if (k === 'pen') movePen(ev); else if (k === 'shade' || k === 'blend') moveSoft(ev); else if (k === 'erase') moveErase(ev);
+  else if (k === 'lasso') moveLasso(ev); else if (k === 'shape') moveShape(ev); else moveXform(ev);
+}
+function endAction() {
+  const k = live.kind;
+  if (k === 'pen') endPen(); else if (k === 'shade' || k === 'blend') endSoft(); else if (k === 'erase') endErase();
+  else if (k === 'lasso') endLasso(); else if (k === 'shape') endShape(); else endXform();
+}
+function cancelAction() {
+  if (!live) return;
+  if (live.kind === 'erase') strokes = live.prev;
+  live = null; previewMap = null; render(); updateHint();
+}
+
+// ---------- pointers ----------
+const cap = e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
+const touches = new Map();
+let gesture = null, tapInfo = null, mousePan = null, spaceDown = false;
+function anchorGesture() {
+  const pts = [...touches.values()].slice(0, 2);
+  gesture = {cx: (pts[0].x + pts[1].x) / 2, cy: (pts[0].y + pts[1].y) / 2, d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1, view: {...view}};
+}
+function updateGesture() {
+  const pts = [...touches.values()].slice(0, 2);
+  const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2, d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+  const g = gesture, v0 = g.view, s = clampScale(v0.s * d / g.d);
+  const wx = (g.cx - v0.x) / v0.s, wy = (g.cy - v0.y) / v0.s;
+  view = {s, x: cx - wx * s, y: cy - wy * s}; requestRender();
+}
+const clampScale = s => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s));
+function zoomAt(sx, sy, factor) {
+  const s = clampScale(view.s * factor), k = s / view.s;
+  view = {s, x: sx - (sx - view.x) * k, y: sy - (sy - view.y) * k};
+  requestRender(); saveViewSoon();
+}
+cv.addEventListener('pointerdown', e => {
+  closeMenus();
+  if (e.pointerType === 'pen') {
+    if (!penSeen) {
+      penSeen = true;
+      if (fingerDraws) { fingerDraws = false; syncFinger(); toast('Apple Pencil found. Fingers now move the canvas.', 'Let fingers draw', () => { fingerDraws = true; syncFinger(); savePrefs(); }); }
+      savePrefs();
+    }
+    if (live && live.type === 'touch') cancelAction();
+    gesture = null; touches.clear();
+    cap(e); startAction(e); return;
+  }
+  if (e.pointerType === 'touch') {
+    if (live && live.type === 'pen') return;
+    touches.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY});
+    cap(e);
+    if (touches.size === 1) tapInfo = {max: 1, t0: performance.now(), moved: false};
+    else if (tapInfo) tapInfo.max = Math.max(tapInfo.max, touches.size);
+    if (touches.size === 1) {
+      if (fingerDraws || (selection.size && (hitHandle(e.clientX, e.clientY) >= 0 || insideSel(e)))) startAction(e);
+      else gesture = {single: true, lx: e.clientX, ly: e.clientY};
+    } else {
+      if (live && live.type === 'touch') cancelAction();
+      anchorGesture();
+    }
+    return;
+  }
+  if (e.button === 1 || e.button === 2 || spaceDown) { mousePan = {lx: e.clientX, ly: e.clientY}; cap(e); e.preventDefault(); return; }
+  if (e.button === 0) { cap(e); startAction(e); }
+});
+cv.addEventListener('pointermove', e => {
+  if (live && live.id === e.pointerId) {
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    const k = live.kind;
+    if (list && list.length > 1 && (k === 'pen' || k === 'shade' || k === 'blend')) { for (const ev of list) { if (!live) break; moveAction(ev); } }
+    else moveAction(e);
+    if (live && live.kind === 'erase') requestRender();
+    return;
+  }
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    const t = touches.get(e.pointerId); t.x = e.clientX; t.y = e.clientY;
+    if (tapInfo && Math.hypot(t.x - t.sx, t.y - t.sy) > 12) tapInfo.moved = true;
+    if (touches.size >= 2 && gesture && !gesture.single) updateGesture();
+    else if (gesture && gesture.single) {
+      view = {...view, x: view.x + e.clientX - gesture.lx, y: view.y + e.clientY - gesture.ly};
+      gesture.lx = e.clientX; gesture.ly = e.clientY; requestRender();
+    }
+    return;
+  }
+  if (mousePan) { view = {...view, x: view.x + e.clientX - mousePan.lx, y: view.y + e.clientY - mousePan.ly}; mousePan.lx = e.clientX; mousePan.ly = e.clientY; requestRender(); }
+});
+function pointerEnd(e) {
+  if (live && live.id === e.pointerId) { if (e.type === 'pointercancel' && live.type === 'touch') cancelAction(); else endAction(); }
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    touches.delete(e.pointerId);
+    if (touches.size >= 2) anchorGesture();
+    else if (touches.size === 1) { const [t] = touches.values(); gesture = fingerDraws ? null : {single: true, lx: t.x, ly: t.y}; }
+    else {
+      gesture = null; saveViewSoon();
+      if (tapInfo && !tapInfo.moved && performance.now() - tapInfo.t0 < 320) {
+        if (tapInfo.max === 2) { undo(); flash('Undo'); } else if (tapInfo.max === 3) { redo(); flash('Redo'); }
+      }
+      tapInfo = null;
+    }
+  }
+  if (mousePan) { mousePan = null; saveViewSoon(); }
+}
+cv.addEventListener('pointerup', pointerEnd);
+cv.addEventListener('pointercancel', pointerEnd);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+for (const t of ['touchstart', 'touchmove', 'touchend']) document.addEventListener(t, e => { if (!e.target.closest('button,input,.menu,#selBar,.panel')) e.preventDefault(); }, {passive: false});
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01));
+  else { view = {...view, x: view.x - e.deltaX, y: view.y - e.deltaY}; requestRender(); saveViewSoon(); }
+}, {passive: false});
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input')) return;
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && key === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && key === 'd' && selection.size) { e.preventDefault(); $('sDup').click(); return; }
+  if (mod) return;
+  if (e.key === ' ') { spaceDown = true; e.preventDefault(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) $('sDel').click();
+  else if (key === 'p') { brush = 'pen'; setTool('pen'); }
+  else if (key === 'b') setTool(brush);
+  else if (key === 'e') setTool('eraser');
+  else if (key === 'g') setTool('fill');
+  else if (key === 's') setTool('shape');
+  else if (key === 'l' || key === 'v') setTool('lasso');
+  else if (key === 't') openTemplates();
+  else if (key === '0') resetZoom();
+  else if (key === '1') fitAll();
+  else if (key === '=' || key === '+') zoomAt(W / 2, H / 2, 1.25);
+  else if (key === '-') zoomAt(W / 2, H / 2, 0.8);
+  else if (e.key === 'Escape') { closeMenus(); clearSel(); closePanels(); }
+});
+addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+
+// ---------- toolbar ----------
+$('swatches').innerHTML = COLORS.map((c, i) => `<button class="sw" data-c="${c}" style="--c:${c}" aria-label="Color ${i + 1}" title="Color"><i></i></button>`).join('') +
+  '<button class="sw wheel" id="wheelBtn" aria-label="Color wheel" title="Color wheel"><i></i><b></b></button>';
+$('sizes').innerHTML = [0, 1, 2].map(i => `<button class="sz" data-i="${i}" aria-label="Size ${['small', 'medium', 'large'][i]}" title="Size"><i style="width:${[5, 9, 15][i]}px;height:${[5, 9, 15][i]}px"></i></button>`).join('');
+function syncBar() {
+  const isBrush = tool === 'pen' || tool === 'shade' || tool === 'blend';
+  $('brushBtn').innerHTML = ICON[brush]; $('brushBtn').classList.toggle('on', isBrush);
+  $('brushBtn').title = BRUSHES.find(b => b[0] === brush)[1] + ' (B). Tap again for more brushes';
+  $('shapeBtn').innerHTML = ICON[shapeKind]; $('shapeBtn').classList.toggle('on', tool === 'shape');
+  $('toolEraser').classList.toggle('on', tool === 'eraser');
+  $('toolFill').classList.toggle('on', tool === 'fill');
+  $('toolLasso').classList.toggle('on', tool === 'lasso');
+  const preset = COLORS.includes(color);
+  for (const b of document.querySelectorAll('#swatches .sw[data-c]')) b.classList.toggle('on', b.dataset.c === color);
+  $('wheelBtn').classList.toggle('on', !preset);
+  $('wheelBtn').style.setProperty('--c', color);
+  $('wheelBtn').querySelector('b').style.display = preset ? 'none' : '';
+  const f = family(tool), idx = sizeIdx[f], noSize = tool === 'fill' || tool === 'lasso';
+  for (const b of document.querySelectorAll('#sizes .sz')) { b.classList.toggle('on', +b.dataset.i === idx && !noSize); b.disabled = noSize; }
+  const sb = $('styleBtn').querySelector('i'), d = [6, 10, 15][idx];
+  sb.style.setProperty('--c', tool === 'eraser' ? '#f2f2ee' : color);
+  const dot = sb.querySelector('b'); dot.style.width = dot.style.height = (noSize ? 0 : d) + 'px'; dot.style.background = tool === 'eraser' ? '#1f2124' : '#fff';
+}
+function syncFinger() { $('mFingerTxt').textContent = fingerDraws ? 'Fingers draw: on' : 'Fingers draw: off'; $('finger').classList.toggle('on', fingerDraws); $('finger').setAttribute('aria-pressed', fingerDraws); $('finger').title = fingerDraws ? 'Fingers draw (tap to make fingers pan)' : 'Fingers pan (tap to let fingers draw)'; }
+function setTool(t) { tool = t; if (t !== 'lasso' && t !== 'shape') clearSel(); syncBar(); savePrefs(); }
+$('toolEraser').onclick = () => setTool('eraser');
+$('toolFill').onclick = () => setTool('fill');
+$('toolLasso').onclick = () => setTool('lasso');
+function pickColor(c, final = true) {
+  color = c;
+  if (final && selection.size) {
+    replaceSel(s => {
+      const k = K(s);
+      if (k === 'fill') return s.c === c ? s : tintFill(s, c);
+      if (k === 'blend' || s.e) return s;
+      return clone(s, {c});
+    });
+  }
+  if (tool === 'eraser' || (tool === 'lasso' && !selection.size)) setTool(brush);
+  syncBar(); savePrefs();
+}
+document.addEventListener('click', e => {
+  const sw = e.target.closest('.sw');
+  if (sw) {
+    if (sw.id === 'wheelBtn') { const p = $('colorPop'); if (p.classList.contains('open')) return closeMenus(); closeMenus(); openColor(); return; }
+    if (HEX.test(sw.dataset.c || '')) pickColor(sw.dataset.c);
+    return;
+  }
+  const sz = e.target.closest('.sz');
+  if (sz) { sizeIdx[family(tool)] = +sz.dataset.i; syncBar(); savePrefs(); }
+});
+function openPicker(btn, items, cur, onPick) {
+  const pop = $('toolPop');
+  pop.style.setProperty('--cols', Math.min(items.length, 4));
+  pop.innerHTML = items.map(([k, l]) => `<button class="opt${k === cur ? ' on' : ''}" data-k="${k}">${ICON[k]}<span>${l}</span></button>`).join('');
+  pop.onclick = ev => { const b = ev.target.closest('.opt'); if (!b) return; closeMenus(); onPick(b.dataset.k); };
+  openUnder(pop, btn);
+}
+$('brushBtn').onclick = () => {
+  const isBrush = tool === 'pen' || tool === 'shade' || tool === 'blend';
+  if ($('toolPop').classList.contains('open')) return closeMenus();
+  closeMenus();
+  if (!isBrush) { setTool(brush); return; }
+  openPicker($('brushBtn'), BRUSHES, brush, k => { brush = k; setTool(k); });
+};
+$('shapeBtn').onclick = () => {
+  if ($('toolPop').classList.contains('open')) return closeMenus();
+  closeMenus();
+  if (tool !== 'shape') { setTool('shape'); return; }
+  openPicker($('shapeBtn'), SHAPES, shapeKind, k => { shapeKind = k; setTool('shape'); });
+};
+$('finger').onclick = () => { fingerDraws = !fingerDraws; syncFinger(); savePrefs(); toast(fingerDraws ? 'Fingers draw. Use two fingers to move.' : 'Fingers move the canvas. Draw with the Pencil.'); };
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('zIn').onclick = () => zoomAt(W / 2, H / 2, 1.25);
+$('zOut').onclick = () => zoomAt(W / 2, H / 2, 0.8);
+$('zoomPct').onclick = resetZoom;
+
+// narrow screens: colors and sizes move into a pop-up
+let narrow = null;
+function syncLayout() {
+  const bar = $('bar'), pop = $('stylePop'), wasNarrow = narrow;
+  if (narrow) { bar.insertBefore($('swatches'), $('sepB')); bar.insertBefore($('sizes'), $('styleBtn')); }
+  $('sepB').hidden = false; $('styleBtn').hidden = true; $('tplBtn').hidden = $('finger').hidden = false; $('mFinger').hidden = true;
+  const fits = () => bar.scrollWidth <= innerWidth - 12;
+  narrow = !fits();
+  if (narrow) { pop.append($('swatches'), $('sizes')); $('sepB').hidden = true; $('styleBtn').hidden = false; }
+  else if (wasNarrow) pop.classList.remove('open');
+  // still too wide (phones): templates and finger mode live in the ⋯ menu instead
+  if (!fits()) $('tplBtn').hidden = true;
+  if (!fits()) { $('finger').hidden = true; $('mFinger').hidden = false; }
+}
+function openUnder(el, btn) {
+  const r = btn.getBoundingClientRect();
+  el.classList.add('open');
+  const mw = el.offsetWidth;
+  el.style.top = (r.bottom + 8) + 'px';
+  el.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left + r.width / 2 - mw / 2)) + 'px';
+}
+$('styleBtn').onclick = () => { const p = $('stylePop'); if (p.classList.contains('open')) return closeMenus(); closeMenus(); openUnder(p, $('styleBtn')); };
+const menu = $('menu');
+$('more').onclick = () => { if (menu.classList.contains('open')) return closeMenus(); closeMenus(); openUnder(menu, $('more')); };
+function closeMenus() { for (const id of ['menu', 'stylePop', 'toolPop', 'colorPop']) $(id).classList.remove('open'); }
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu,#more,#styleBtn,#brushBtn,#shapeBtn,#wheelBtn')) closeMenus(); });
+$('mFinger').onclick = () => { closeMenus(); $('finger').onclick(); };
+$('mFit').onclick = () => { closeMenus(); fitAll(); };
+$('mReset').onclick = () => { closeMenus(); resetZoom(); };
+$('mClear').onclick = () => { closeMenus(); if (!strokes.length) return; clearSel(false); setStrokes([]); render(); toast('Canvas cleared.', 'Undo', undo); };
+function fitAll() {
+  const bb = boundsOf(strokes); if (!bb) return resetZoom();
+  const pad = 80, bw = Math.max(bb[2] - bb[0], 1e-9), bh = Math.max(bb[3] - bb[1], 1e-9);
+  const s = clampScale(Math.min((W - pad * 2) / bw, (H - pad * 2 - 60) / bh, 4));
+  view = {s, x: W / 2 - (bb[0] + bw / 2) * s, y: (H + 40) / 2 - (bb[1] + bh / 2) * s};
+  render(); saveViewSoon();
+}
+function resetZoom() { zoomAt(W / 2, H / 2, 1 / view.s); }
+
+// ---------- color wheel ----------
+const wheel = $('wheel'), wctx = wheel.getContext('2d');
+let hsv = [0, 0, 0], wheelImgV = -1, wheelImg = null;
+function drawWheel() {
+  const k = Math.min(2, dpr), size = Math.round(224 * k), R = size / 2;
+  if (wheel.width !== size) { wheel.width = wheel.height = size; wheelImgV = -1; }
+  if (wheelImgV !== hsv[2]) {
+    wheelImg = wctx.createImageData(size, size); const d = wheelImg.data;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const dx = x - R + 0.5, dy = y - R + 0.5, r = Math.hypot(dx, dy) / (R - 2), j = (y * size + x) * 4;
+      if (r > 1.01) continue;
+      const [rr, gg, bb] = hsvToRgb((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, r), hsv[2]);
+      d[j] = rr; d[j+1] = gg; d[j+2] = bb; d[j+3] = r > 1 ? (1.01 - r) * 25500 : 255;
+    }
+    wheelImgV = hsv[2];
+  }
+  wctx.putImageData(wheelImg, 0, 0);
+  const a = hsv[0] * Math.PI / 180, mx = R + Math.cos(a) * hsv[1] * (R - 2), my = R + Math.sin(a) * hsv[1] * (R - 2);
+  wctx.lineWidth = 3 * k; wctx.strokeStyle = '#fff'; wctx.beginPath(); wctx.arc(mx, my, 9 * k, 0, Math.PI * 2); wctx.stroke();
+  wctx.lineWidth = 1.5 * k; wctx.strokeStyle = '#1f2124'; wctx.beginPath(); wctx.arc(mx, my, 11 * k, 0, Math.PI * 2); wctx.stroke();
+}
+function syncColorUi() {
+  const hex = rgbHex(...hsvToRgb(hsv[0], hsv[1], hsv[2]));
+  $('cPrev').style.setProperty('--c', hex); $('cHex').textContent = hex.toUpperCase();
+  $('val').value = Math.round(hsv[2] * 100);
+  $('val').style.setProperty('--hue', rgbHex(...hsvToRgb(hsv[0], hsv[1], 1)));
+  drawWheel();
+}
+function renderRecent() {
+  $('recentLbl').hidden = !recent.length;
+  $('recent').innerHTML = recent.map(c => `<button class="sw" data-c="${c}" style="--c:${c}" aria-label="Recent color ${c}"><i></i></button>`).join('');
+}
+function openColor() {
+  hsv = rgbToHsv(...hexRgb(color)); if (hsv[2] < 0.35) { hsv[1] = Math.max(hsv[1], 0.75); hsv[2] = 1; }
+  renderRecent();
+  openUnder($('colorPop'), narrow ? $('styleBtn') : $('wheelBtn')); syncColorUi();
+}
+function applyHsv(final) {
+  const hex = rgbHex(...hsvToRgb(hsv[0], hsv[1], hsv[2]));
+  syncColorUi(); pickColor(hex, final);
+  if (final) { recent = [hex, ...recent.filter(c => c !== hex)].slice(0, 10); savePrefs(); }
+}
+function wheelPick(e, final) {
+  const r = wheel.getBoundingClientRect(), R = r.width / 2;
+  const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+  hsv[0] = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; hsv[1] = Math.min(1, Math.hypot(dx, dy) / (R - 1));
+  if (hsv[2] < 0.05) hsv[2] = 1;
+  applyHsv(final);
+}
+let wheelDown = false;
+wheel.addEventListener('pointerdown', e => { wheelDown = true; try { wheel.setPointerCapture(e.pointerId); } catch (_) {} wheelPick(e, false); });
+wheel.addEventListener('pointermove', e => { if (wheelDown) wheelPick(e, false); });
+wheel.addEventListener('pointerup', e => { if (wheelDown) { wheelDown = false; wheelPick(e, true); } });
+wheel.addEventListener('pointercancel', () => { wheelDown = false; });
+$('val').addEventListener('input', () => { hsv[2] = $('val').value / 100; applyHsv(false); });
+$('val').addEventListener('change', () => { hsv[2] = $('val').value / 100; applyHsv(true); });
+
+// ---------- templates ----------
+let templates = []; // {id, name, scale, w, h, items, at}
+function makeTemplate(name) {
+  const items = strokes.filter(s => selection.has(s)); const bb = boundsOf(items); if (!bb) return null;
+  setDec();
+  const T = {ax: 0, ay: 0, sx: 1, sy: 1, dx: -bb[0], dy: -bb[1]};
+  return {id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, scale: view.s, w: bb[2] - bb[0], h: bb[3] - bb[1], at: Date.now(), items: items.map(s => ser(xformItem(s, T)))};
+}
+$('sTpl').onclick = () => {
+  if (!selection.size) return;
+  $('nameIn').value = 'Template ' + (templates.length + 1);
+  $('scrim').hidden = false; $('nameDlg').hidden = false;
+  setTimeout(() => { $('nameIn').focus(); $('nameIn').select(); }, 30);
+};
+$('nameCancel').onclick = () => closePanels();
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  const t = makeTemplate($('nameIn').value.trim() || 'Template ' + (templates.length + 1));
+  closePanels(); if (!t) return;
+  templates.unshift(t); saveTemplatesLocal(); uploadTemplate(t);
+  toast(`Saved “${t.name}” to your templates.`, 'Show', openTemplates);
+};
+function closePanels() { $('scrim').hidden = $('tplPanel').hidden = $('nameDlg').hidden = true; }
+$('scrim').onclick = closePanels; $('tplClose').onclick = closePanels;
+$('tplBtn').onclick = () => { closeMenus(); openTemplates(); };
+$('mTpl').onclick = () => { closeMenus(); openTemplates(); };
+function openTemplates() {
+  const list = $('tplList');
+  if (!templates.length) list.innerHTML = '<p class="empty">No templates yet. Circle something with the lasso, then tap “Save template” to keep it here and place it again any time.</p>';
+  else {
+    list.innerHTML = templates.map((t, i) => `<button class="tpl" data-i="${i}" aria-label="Place template"><canvas width="300" height="225"></canvas><span class="nm"></span><span class="del" role="button" aria-label="Delete template" data-del="${i}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>`).join('');
+    list.querySelectorAll('.tpl').forEach((el, i) => { el.querySelector('.nm').textContent = templates[i].name; drawThumb(el.querySelector('canvas'), templates[i]); });
+  }
+  $('scrim').hidden = false; $('tplPanel').hidden = false;
+}
+function drawThumb(c, t) {
+  const g = c.getContext('2d'), items = loadStrokes(t.items), pad = 18;
+  const k = Math.min((c.width - pad * 2) / Math.max(t.w, 1e-9), (c.height - pad * 2) / Math.max(t.h, 1e-9));
+  const m = {s: k, x: (c.width - t.w * k) / 2, y: (c.height - t.h * k) / 2};
+  drawAll(g, items, m, null);
+  if (items.some(s => K(s) === 'fill')) setTimeout(() => { g.clearRect(0, 0, c.width, c.height); drawAll(g, items, m, null); }, 200);
+}
+$('tplList').onclick = e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const i = +del.dataset.del, t = templates[i]; templates.splice(i, 1); saveTemplatesLocal(); deleteTemplateCloud(t); openTemplates();
+    toast(`Deleted “${t.name}”.`, 'Undo', () => { templates.splice(i, 0, t); saveTemplatesLocal(); uploadTemplate(t); if (!$('tplPanel').hidden) openTemplates(); });
+    return;
+  }
+  const b = e.target.closest('.tpl'); if (!b) return;
+  closePanels(); placeTemplate(templates[+b.dataset.i]);
+};
+function placeTemplate(t) {
+  setDec();
+  const f = t.scale / view.s, [cx, cy] = toWorld(W / 2, H / 2);
+  const T = {ax: 0, ay: 0, sx: f, sy: f, dx: cx - t.w * f / 2, dy: cy - t.h * f / 2};
+  const items = loadStrokes(t.items).map(s => { const n = xformItem(s, T); if (K(n) === 'shape') n.w = +(s.w * f).toPrecision(4); return fin(n); });
+  setStrokes(strokes.concat(items));
+  tool = 'lasso'; syncBar(); selection = new Set(items); render();
+  toast('Placed. Drag it to move, or pull a corner to resize.');
+}
+
+// ---------- toast ----------
+let toastTimer;
+function toast(msg, action, fn) {
+  $('toastMsg').textContent = msg; const b = $('toastBtn'); b.textContent = action || '';
+  b.onclick = () => { $('toast').classList.remove('show'); fn && fn(); };
+  $('toast').classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), action ? 5000 : 3200);
+}
+function flash(msg) { toast(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 700); }
+
+// ---------- export ----------
+async function saveFile(blob, filename) {
+  try {
+    const f = new File([blob], filename, {type: blob.type});
+    if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f]}); return; }
+  } catch (err) { if (err && err.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function dateStamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+async function exportPng() {
+  closeMenus();
+  const bb = boundsOf(strokes); if (!bb) return toast('Nothing to save yet.');
+  const bw = bb[2] - bb[0], bh = bb[3] - bb[1], k = Math.min(2 * view.s, 4096 / bw, 4096 / bh), pad = 40;
+  const oc = document.createElement('canvas');
+  oc.width = Math.max(1, Math.ceil(bw * k + pad * 2)); oc.height = Math.max(1, Math.ceil(bh * k + pad * 2));
+  const c = oc.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, oc.width, oc.height);
+  const ink = document.createElement('canvas'); ink.width = oc.width; ink.height = oc.height;
+  drawAll(ink.getContext('2d'), strokes, {s: k, x: pad - bb[0] * k, y: pad - bb[1] * k}, null);
+  c.drawImage(ink, 0, 0);
+  const blob = await new Promise(r => oc.toBlob(r, 'image/png'));
+  if (!blob) return toast('Could not make the image, it may be too big.');
+  await saveFile(blob, `sketch-${dateStamp()}.png`);
+}
+async function saveBackup() {
+  closeMenus(); flush();
+  const data = JSON.stringify({app: 'sketchfield', v: 1, savedAt: Date.now(), strokes: strokes.map(ser), templates});
+  await saveFile(new Blob([data], {type: 'application/json'}), `sketchfield-backup-${dateStamp()}.json`);
+}
+$('mBackup').onclick = saveBackup;
+$('mRestore').onclick = () => { closeMenus(); $('restoreFile').value = ''; $('restoreFile').click(); };
+$('restoreFile').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch (err) { return toast('That file is not a Sketchfield backup.'); }
+  if (!d || d.app !== 'sketchfield' || !Array.isArray(d.strokes)) return toast('That file is not a Sketchfield backup.');
+  const prev = strokes, prevT = templates;
+  strokes = loadStrokes(d.strokes); undoStack = []; redoStack = []; clearSel(false);
+  const have = new Set(templates.map(t => t.id));
+  if (Array.isArray(d.templates)) for (const t of d.templates) if (t && typeof t.id === 'string' && Array.isArray(t.items) && !have.has(t.id)) templates.push(t);
+  templates.sort((a, b) => (b.at || 0) - (a.at || 0)); saveTemplatesLocal();
+  changed(); render(); updateHint(); scheduleSave();
+  toast('Backup opened.', 'Undo', () => { strokes = prev; templates = prevT; saveTemplatesLocal(); changed(); render(); updateHint(); scheduleSave(); });
+};
+$('mExport').onclick = exportPng;
+
+// ---------- saving ----------
+function ser(s) {
+  const o = {c: s.c, w: s.w, p: s.p};
+  if (s.k) o.k = s.k; if (s.e) o.e = 1; if (s.t) o.t = s.t; if (s.cs) o.cs = s.cs; if (s.img) o.img = s.img;
+  return o;
+}
+function loadStrokes(list) {
+  const out = [];
+  for (const s of list || []) {
+    if (!s || !Array.isArray(s.p) || s.p.length < 3 || s.p.length % 3) continue;
+    const p = s.p.map(Number); if (p.some(v => !isFinite(v))) continue;
+    const k = ['shade', 'blend', 'shape', 'fill'].includes(s.k) ? s.k : 'pen';
+    const o = {c: typeof s.c === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(s.c) ? s.c : '#1d1e20', w: +s.w > 0 ? +s.w : (k === 'fill' ? 0 : 1), p};
+    if (k !== 'pen') o.k = k; else o.e = s.e ? 1 : 0;
+    if (k === 'blend') { if (!Array.isArray(s.cs) || s.cs.length !== p.length / 3) continue; o.cs = s.cs.map(c => HEX.test(c) ? c : '#fbfbf9'); }
+    if (k === 'shape') { if (!SHAPES.some(x => x[0] === s.t) || p.length !== 6) continue; o.t = s.t; }
+    if (k === 'fill') { if (typeof s.img !== 'string' || !s.img.startsWith('data:image/png;base64,') || p.length !== 6) continue; o.img = s.img; o.w = 0; }
+    out.push(fin(o));
+  }
+  return out;
+}
+let localDb = null, localSavedAt = 0, cloud = null;
+let cloudReady = false, cloudChunks = [], cloudBusy = false, cloudAgain = false, lastCloudTick = -1;
+let saveTimer = null, cloudTimer = null, viewTimer = null;
+function setStatus(text, col) { $('status').textContent = text; $('status').style.setProperty('--st', col); }
+function idbOpen() {
+  return new Promise(res => {
+    try { const r = indexedDB.open('sketchfield', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); }
+  });
+}
+function idbGet(key) { return new Promise(res => { try { const q = localDb.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch (e) { res(null); } }); }
+function idbPut(key, val) { return new Promise(res => { try { const t = localDb.transaction('kv', 'readwrite'); t.objectStore('kv').put(val, key); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch (e) { res(false); } }); }
+function scheduleSave() {
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveLocal, 600);
+  clearTimeout(cloudTimer); cloudTimer = setTimeout(saveCloud, 2500);
+  if (cloud && cloudReady) setStatus('Saving…', '#e9b500');
+}
+function saveViewSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(savePrefs, 500); }
+async function saveLocal() {
+  saveTimer = null; localSavedAt = Date.now();
+  if (localDb) await idbPut('drawing', {v: 1, savedAt: localSavedAt, strokes: strokes.map(ser)});
+  if (!cloud) setStatus(localDb ? 'Saved on this device' : 'Not saved', localDb ? '#2f9e5a' : '#e5484d');
+}
+function chunkify(list) {
+  const out = []; let cur = [], size = 0;
+  for (const s of list) {
+    const j = JSON.stringify(ser(s));
+    if (cur.length && size + j.length > 190000) { out.push(cur); cur = []; size = 0; }
+    cur.push(j); size += j.length + 1;
+  }
+  if (cur.length) out.push(cur);
+  return out.map(a => '[' + a.join(',') + ']');
+}
+async function saveCloud() {
+  cloudTimer = null;
+  if (!cloud || !cloudReady) return;
+  if (cloudBusy) { cloudAgain = true; return; }
+  if (lastCloudTick === changeTick) return;
+  cloudBusy = true; const tick = changeTick, savedAt = localSavedAt || Date.now();
+  try {
+    const chunks = chunkify(strokes);
+    for (let i = 0; i < chunks.length; i++) if (cloudChunks[i] !== chunks[i]) { await cloud.col.doc('chunk-' + i).set({i, s: chunks[i]}); cloudChunks[i] = chunks[i]; }
+    for (let i = chunks.length; i < cloudChunks.length; i++) await cloud.col.doc('chunk-' + i).delete();
+    cloudChunks.length = chunks.length;
+    await cloud.col.doc('meta').set({v: 1, chunks: chunks.length, count: strokes.length, savedAt});
+    lastCloudTick = tick; setStatus('Saved', '#2f9e5a');
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'quota_exceeded') setStatus('Cloud full, saved on this device', '#f08c1a');
+    else if (code === 'revoked' || code === 'not_granted' || code === 'invalid_argument') { setStatus('Saved on this device only', '#f08c1a'); cloud = null; }
+    else { setStatus('Offline, saved on this device', '#f08c1a'); setTimeout(saveCloud, 8000 + Math.random() * 4000); }
+  }
+  cloudBusy = false;
+  if (cloud && (cloudAgain || lastCloudTick !== changeTick)) { cloudAgain = false; setTimeout(saveCloud, 400); }
+}
+function flush() { if (saveTimer) { clearTimeout(saveTimer); saveLocal(); } if (cloudTimer) { clearTimeout(cloudTimer); saveCloud(); } savePrefs(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+addEventListener('pagehide', flush);
+
+// templates: kept on this device, and in your account when signed in (one document each, plus an index)
+function saveTemplatesLocal() { if (localDb) idbPut('templates', templates); }
+let tplQueue = Promise.resolve();
+const tplDoc = t => 'tpl-' + t.id.replace(/[^a-z0-9]/gi, '');
+function tplIndex() { return {ids: templates.map(tplDoc), at: Date.now()}; }
+function uploadTemplate(t) {
+  if (!cloud) return;
+  tplQueue = tplQueue.then(async () => {
+    const data = JSON.stringify({name: t.name, scale: t.scale, w: t.w, h: t.h, at: t.at, items: t.items});
+    if (data.length > 240000) { toast('That template is too big to sync, so it is kept on this device only.'); return; }
+    try { await cloud.col.doc(tplDoc(t)).set({data}); await cloud.col.doc('templates').set(tplIndex()); } catch (e) {}
+  });
+}
+function deleteTemplateCloud(t) {
+  if (!cloud) return;
+  tplQueue = tplQueue.then(async () => { try { await cloud.col.doc(tplDoc(t)).delete(); await cloud.col.doc('templates').set(tplIndex()); } catch (e) {} });
+}
+async function syncTemplates(col) {
+  try {
+    const idx = await col.doc('templates').get();
+    const ids = idx.exists && Array.isArray(idx.data().ids) ? idx.data().ids.filter(x => typeof x === 'string' && /^tpl-[a-z0-9]+$/i.test(x)).slice(0, 500) : [];
+    const have = new Set(templates.map(tplDoc));
+    for (const id of ids) {
+      if (have.has(id)) continue;
+      const sn = await col.doc(id).get(); if (!sn.exists) continue;
+      try {
+        const d = JSON.parse(sn.data().data);
+        if (!Array.isArray(d.items) || !(d.scale > 0)) continue;
+        templates.push({id: id.slice(4), name: String(d.name || 'Template').slice(0, 60), scale: +d.scale, w: +d.w || 1, h: +d.h || 1, at: +d.at || 0, items: d.items});
+      } catch (e) {}
+    }
+    templates.sort((a, b) => b.at - a.at); saveTemplatesLocal();
+    const cloudIds = new Set(ids);
+    for (const t of templates) if (!cloudIds.has(tplDoc(t))) uploadTemplate(t);
+    if (!$('tplPanel').hidden) openTemplates();
+  } catch (e) {}
+}
+
+async function boot() {
+  setStatus('Loading…', '#9a9ea6');
+  localDb = await idbOpen();
+  const startTick = changeTick;
+  if (localDb) {
+    const d = await idbGet('drawing');
+    if (d && Array.isArray(d.strokes) && changeTick === startTick) { strokes = loadStrokes(d.strokes); localSavedAt = d.savedAt || 0; render(); updateHint(); }
+    const t = await idbGet('templates'); if (Array.isArray(t)) templates = t.filter(x => x && typeof x.id === 'string' && Array.isArray(x.items));
+  }
+  setStatus(localDb ? 'Saved on this device' : 'Not saved', localDb ? '#2f9e5a' : '#e5484d');
+  connectCloud();
+}
+function connectCloud() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+addEventListener('resize', resize);
+syncBar(); syncFinger(); resize(); updateHint();
+boot();
+}
+</script>
+</body>
+</html>

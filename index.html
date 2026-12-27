@@ -197,13 +197,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 const $ = id => document.getElementById(id);
 const cv = $('cv'), stage = $('stage'), ctx = cv.getContext('2d');
 const COLORS = ['#1d1e20','#7d828b','#e5484d','#f08c1a','#e9b500','#2f9e5a','#2f74e0','#8250df'];
-const SIZES = {pen: [2, 5, 12], soft: [14, 36, 80], eraser: [12, 30, 70]};
+const SIZES = {pen: [2, 5, 12], spark: [6, 12, 24], soft: [14, 36, 80], eraser: [12, 30, 70]};
 const MAX_POINTS = 6000, MIN_ZOOM = 0.002, MAX_ZOOM = 1e7, UNDO_LIMIT = 300;
 const HEX = /^#[0-9a-f]{6}$/i;
 const PAPER = [251, 251, 249];
 
 const ICON = {
   pen: '<svg viewBox="0 0 24 24"><path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="m13.5 6.5 4 4"/></svg>',
+  spark: '<svg viewBox="0 0 24 24"><path d="M10 5c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/><path d="M18.5 3v4M16.5 5h4M19 17v3M17.5 18.5h3"/></svg>',
   shade: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-6.5 6.5L7.5 10.5z"/><path d="M7.5 10.5 4 18l2 2 7.5-3.5"/><circle cx="5" cy="19" r=".6"/></svg>',
   blend: '<svg viewBox="0 0 24 24"><path d="M9 14V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5V10a1.5 1.5 0 0 1 3 0v2"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V15a5 5 0 0 1-5 5h-1a5 5 0 0 1-4-2l-2-3"/><path d="M3 21c2-1 3-1 5 0" stroke-dasharray="1.5 2"/></svg>',
   line: '<svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg>',
@@ -214,18 +215,19 @@ const ICON = {
   diamond: '<svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z"/></svg>'
 };
-const BRUSHES = [['pen', 'Pen'], ['shade', 'Shader'], ['blend', 'Blender']];
+const BRUSHES = [['pen', 'Pen'], ['spark', 'Sparkle'], ['shade', 'Shader'], ['blend', 'Blender']];
 const SHAPES = [['line', 'Line'], ['arrow', 'Arrow'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star']];
 
 // ---------- state ----------
-// item kinds (k): pen (default; legacy eraser strokes have e:1), shade, blend (cs = color per point),
+// item kinds (k): pen (default; legacy eraser strokes have e:1),
+// spark (q = glitter seed, o = where along the original stroke a cut piece starts, in stroke widths), shade, blend (cs = color per point),
 // shape (t = type, p = two corners), fill (img = PNG data URL, p = two corners).
 // Items are never edited in place: every change makes new objects, so undo can keep old lists.
 let strokes = [];
 let undoStack = [], redoStack = [];
 let view = {x: 0, y: 0, s: 1};
 let tool = 'pen', brush = 'pen', shapeKind = 'rect', color = COLORS[0];
-let sizeIdx = {pen: 1, soft: 1, eraser: 1};
+let sizeIdx = {pen: 1, spark: 1, soft: 1, eraser: 1};
 let recent = [];
 let fingerDraws = true, penSeen = false;
 let dpr = 1, W = 0, H = 0, changeTick = 0;
@@ -254,19 +256,21 @@ function savePrefs() {
 
 // ---------- geometry ----------
 const K = s => s.k || 'pen';
-const family = t => t === 'eraser' ? 'eraser' : (t === 'shade' || t === 'blend') ? 'soft' : 'pen';
+const family = t => t === 'eraser' ? 'eraser' : (t === 'shade' || t === 'blend') ? 'soft' : t === 'spark' ? 'spark' : 'pen';
+const isBrushTool = t => BRUSHES.some(b => b[0] === t);
 const curSize = () => SIZES[family(tool)][sizeIdx[family(tool)]];
 function arrowHead(s) { const p = s.p, L = Math.hypot(p[3] - p[0], p[4] - p[1]); return Math.min(L * 0.45, Math.max(s.w * 4.5, L * 0.18)); }
 function fin(s) {
   const p = s.p; let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
   for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i+1]; if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; }
   let r = K(s) === 'fill' ? 0 : s.w;
+  if (K(s) === 'spark') r *= SPARK_REACH;
   if (K(s) === 'shape' && s.t === 'arrow') r += arrowHead(s);
   s.b = [a - r, b - r, c + r, d + r]; return s;
 }
 function clone(s, ch) { const n = {...s, ...ch}; delete n.b; return fin(n); }
 const toWorld = (sx, sy) => [(sx - view.x) / view.s, (sy - view.y) / view.s];
-const widthAt = (s, pr) => s.e ? s.w : s.w * (0.25 + 0.95 * pr);
+const widthAt = (s, pr) => s.e ? s.w : s.w * (s.k === 'spark' ? 0.36 : 1) * (0.25 + 0.95 * pr);
 let dec = 2;
 const setDec = () => { dec = Math.min(12, Math.max(2, Math.ceil(Math.log10(view.s * 40)))); };
 const rc = v => +v.toFixed(dec);
@@ -362,6 +366,60 @@ function drawTail(c, s, m) {
   c.lineWidth = widthAt(s, p[k+2]) * S;
   c.beginPath(); c.moveTo((p[j] + p[k]) / 2 * S + X, (p[j+1] + p[k+1]) / 2 * S + Y); c.lineTo(p[k] * S + X, p[k+1] * S + Y); c.stroke();
 }
+// Sparkle pen: a slim line with glitter scattered along it. Each sparkle is worked out from the stroke's seed and its
+// place along the stroke, so it looks the same on every redraw and after moving, resizing or erasing part of it.
+const SPARK_STEP = 0.3, SPARK_REACH = 1.7; // both in stroke widths
+function hash01(q, n, salt) {
+  let h = Math.imul(q ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(salt + 1, 0xc2b2ae35);
+  h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39);
+  return ((h ^ h >>> 15) >>> 0) / 4294967296;
+}
+const sparkColors = new Map();
+function sparkPalette(col) {
+  let pal = sparkColors.get(col); if (pal) return pal;
+  if (sparkColors.size > 200) sparkColors.clear();
+  const rgb = hexRgb(col.length === 4 ? col.replace(/[0-9a-f]/gi, '$&$&') : col), [h, sat, v] = rgbToHsv(...rgb);
+  const lift = k => rgbHex(...rgb.map(x => x + (255 - x) * k));
+  const turn = d => rgbHex(...hsvToRgb((h + d + 360) % 360, sat, Math.min(1, v * 1.1)));
+  pal = [col, lift(0.3), lift(0.5), turn(16), turn(-16), '#ffffff'];
+  sparkColors.set(col, pal); return pal;
+}
+function sparkle(paths, s, n, x, y, nx, ny, pr, m) {
+  const q = s.q, w = s.w * m.s * (0.45 + 0.7 * pr);
+  const side = hash01(q, n, 0) * 2 - 1, off = side * Math.abs(side) * 1.05 * w;
+  const cx = x * m.s + m.x + nx * off, cy = y * m.s + m.y + ny * off, big = hash01(q, n, 1), pick = hash01(q, n, 2);
+  const star = big > 0.66; let R = w * (star ? 0.16 + (big - 0.66) * 1.1 : 0.03 + big * 0.09);
+  if (cx < -R || cy < -R || cx > paths.cw + R || cy > paths.ch + R) return;
+  // on the line itself sparkles are white glints, kept small enough not to cut through it
+  const glint = Math.abs(off) < w * 0.09, path = paths[glint ? 5 : Math.floor(pick * 5)];
+  if (glint) R = Math.min(R, w * 0.15);
+  if (!star) { path.moveTo(cx + R, cy); path.arc(cx, cy, R, 0, Math.PI * 2); return; }
+  const a = (hash01(q, n, 3) - 0.5) * 0.5, c = Math.cos(a), d = Math.sin(a), k = R * 0.12;
+  path.moveTo(cx + R * c, cy + R * d);
+  for (const [ux, uy, vx, vy] of [[c, d, -d, c], [-d, c, -c, -d], [-c, -d, d, -c], [d, -c, c, d]])
+    path.quadraticCurveTo(cx + (ux + vx) * k, cy + (uy + vy) * k, cx + vx * R, cy + vy * R);
+}
+// Glitter for the segments from point i0 on. at = distance already covered, in stroke widths; returns the new distance.
+function drawGlitter(c, s, m, i0 = 1, at = s.o || 0) {
+  const p = s.p, n = p.length / 3, w = s.w, show = w * m.s > 1.5, paths = [];
+  if (show) { for (let i = 0; i < 6; i++) paths.push(new Path2D()); paths.cw = c.canvas.width; paths.ch = c.canvas.height; }
+  for (let i = i0; i < n; i++) {
+    const j = i * 3, x0 = p[j-3], y0 = p[j-2], dx = p[j] - x0, dy = p[j+1] - y0, L = Math.hypot(dx, dy); if (!L) continue;
+    const end = at + L / w;
+    if (show) for (let k = Math.floor(at / SPARK_STEP) + 1; k * SPARK_STEP <= end; k++) {
+      const t = (k * SPARK_STEP - at) * w / L;
+      sparkle(paths, s, k, x0 + dx * t, y0 + dy * t, -dy / L, dx / L, p[j-1] + (p[j+2] - p[j-1]) * t, m);
+    }
+    at = end;
+  }
+  // a tap leaves a small burst
+  if (show && i0 === 1 && s.o == null && at < SPARK_STEP * 2) for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2 + hash01(s.q, k, 4);
+    sparkle(paths, s, -k - 2, p[0], p[1], Math.cos(a), Math.sin(a), p[2], m);
+  }
+  if (show) { const pal = sparkPalette(s.c); paths.forEach((path, i) => { c.fillStyle = pal[i]; c.fill(path); }); }
+  return at;
+}
 // soft dab brushes (shader, blender)
 const sprites = new Map();
 function sprite(col) {
@@ -425,11 +483,12 @@ function drawFill(c, s, m) {
 }
 function drawItem(c, s, m, withTail = true) {
   const k = K(s);
-  if (k === 'pen') {
+  if (k === 'pen' || k === 'spark') {
     baseStyle(c, s.c, s.e);
     const n = s.p.length / 3;
     for (let i = 1; i < n; i++) drawSeg(c, s, i, m);
     if (withTail) drawTail(c, s, m);
+    if (k === 'spark') drawGlitter(c, s, m);
   } else if (k === 'shade' || k === 'blend') drawDabs(c, s, m);
   else if (k === 'shape') drawShape(c, s, m);
   else if (k === 'fill') drawFill(c, s, m);
@@ -479,7 +538,7 @@ function render() {
   let swap = null;
   if (live && live.kind === 'xform') { selItems(); swap = previewMap; }
   drawAll(ctx, strokes, m, [x0, y0, x1, y1], swap);
-  if (live && live.kind === 'pen') drawItem(ctx, live.s, m, false);
+  if (live && (live.kind === 'pen' || live.kind === 'spark')) drawItem(ctx, live.s, m, false);
   if (live && (live.kind === 'shade' || live.kind === 'blend')) drawDabs(ctx, live.s, m);
   if (live && live.kind === 'shape') drawItem(ctx, live.s, m);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -549,12 +608,13 @@ function changed() {
 }
 function updateHint() { $('hint').style.opacity = strokes.length || live ? 0 : 1; }
 
-// ---------- pen ----------
+// ---------- pen and sparkle pen ----------
 function pressureOf(e) { return e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.55; }
 function startPen(e) {
   setDec();
   const [x, y] = toWorld(PX(e), PY(e)), pr = pressureOf(e);
-  live = {kind: 'pen', id: e.pointerId, type: e.pointerType, pr, s: {c: color, w: +(curSize() / view.s).toPrecision(4), e: 0, p: [rc(x), rc(y), rp(pr)]}};
+  live = {kind: tool, id: e.pointerId, type: e.pointerType, pr, s: {c: color, w: +(curSize() / view.s).toPrecision(4), e: 0, p: [rc(x), rc(y), rp(pr)]}};
+  if (tool === 'spark') { live.s.k = 'spark'; live.s.q = Math.floor(Math.random() * 2 ** 31); live.at = 0; }
   updateHint();
 }
 function addPoint(ev) {
@@ -567,11 +627,17 @@ function addPoint(ev) {
   p.push(rc(x), rc(y), rp(live.pr));
   return true;
 }
-function movePen(ev) { if (addPoint(ev)) { baseStyle(ctx, live.s.c, false); drawSeg(ctx, live.s, live.s.p.length / 3 - 1, M); } }
+function movePen(ev) {
+  if (!addPoint(ev)) return;
+  const s = live.s, i = s.p.length / 3 - 1;
+  baseStyle(ctx, s.c, false); drawSeg(ctx, s, i, M);
+  if (s.k === 'spark') live.at = drawGlitter(ctx, s, M, i, live.at);
+}
 function endPen() {
   const s = live.s; live = null;
   baseStyle(ctx, s.c, false); drawTail(ctx, s, M);
   fin(s); strokes.push(s); commit({t: 'add', s});
+  if (s.k === 'spark') render();
 }
 
 // ---------- shader and blender ----------
@@ -640,7 +706,8 @@ function bucket(e) {
   const w = Math.ceil(W), h = Math.ceil(H);
   const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
   const c = oc.getContext('2d');
-  drawAll(c, strokes.filter(s => K(s) !== 'fill' && !s.e), {s: view.s, x: view.x, y: view.y}, null);
+  // glitter is left out so paint runs beneath loose sparkles
+  drawAll(c, strokes.filter(s => K(s) !== 'fill' && !s.e).map(s => K(s) === 'spark' ? {...s, k: 'pen', w: s.w * 0.36} : s), {s: view.s, x: view.x, y: view.y}, null);
   const data = c.getImageData(0, 0, w, h).data;
   const n = w * h, wall = new Uint8Array(n);
   for (let i = 0; i < n; i++) wall[i] = data[i * 4 + 3] > 40 ? 1 : 0;
@@ -738,7 +805,7 @@ function eraseSeg(ax, ay, bx, by) {
   requestRender();
 }
 function cutStroke(s, ax, ay, bx, by, r) {
-  const p = s.p, n = p.length / 3, hitR = r + s.w * (K(s) === 'pen' ? 0.35 : 0.25), step = Math.max(r * 0.6, 1e-12), cs = s.cs;
+  const p = s.p, n = p.length / 3, hitR = r + s.w * (K(s) === 'pen' ? 0.35 : K(s) === 'spark' ? 0.6 : 0.25), step = Math.max(r * 0.6, 1e-12), cs = s.cs;
   const pts = []; // x, y, pressure, original point index
   for (let i = 0; i < n; i++) {
     if (i > 0) {
@@ -753,12 +820,15 @@ function cutStroke(s, ax, ay, bx, by, r) {
   let hit = false; const keep = [];
   for (let i = 0; i < pts.length; i += 4) { const h = distToSeg(pts[i], pts[i+1], ax, ay, bx, by) < hitR; keep.push(!h); if (h) hit = true; }
   if (!hit) return null;
-  const pieces = []; let cur = [], cc = [];
+  const pieces = []; let cur = [], cc = [], run = 0, from = 0;
   const flush = () => {
-    if (cur.length >= 6) { const q = {...s, p: cur.map(v => +v.toFixed(dec + 2))}; delete q.b; if (cs) q.cs = cc; pieces.push(fin(q)); }
+    if (cur.length >= 6) { const q = {...s, p: cur.map(v => +v.toFixed(dec + 2))}; delete q.b; if (cs) q.cs = cc; if (q.k === 'spark') q.o = +((s.o || 0) + from / s.w).toFixed(3); pieces.push(fin(q)); }
     cur = []; cc = [];
   };
-  for (let i = 0, k = 0; i < pts.length; i += 4, k++) { if (keep[k]) { cur.push(pts[i], pts[i+1], pts[i+2]); if (cs) cc.push(cs[pts[i+3]]); } else flush(); }
+  for (let i = 0, k = 0; i < pts.length; i += 4, k++) {
+    if (i) run += Math.hypot(pts[i] - pts[i-4], pts[i+1] - pts[i-3]);
+    if (keep[k]) { if (!cur.length) from = run; cur.push(pts[i], pts[i+1], pts[i+2]); if (cs) cc.push(cs[pts[i+3]]); } else flush();
+  }
   flush();
   return pieces;
 }
@@ -852,7 +922,7 @@ function startAction(e) {
     if ((tool === 'lasso' || tool === 'shape') && insideSel(e)) return startXform(e, -1);
     clearSel(false);
   }
-  if (tool === 'pen') startPen(e);
+  if (tool === 'pen' || tool === 'spark') startPen(e);
   else if (tool === 'shade' || tool === 'blend') startSoft(e);
   else if (tool === 'eraser') startErase(e);
   else if (tool === 'shape') startShape(e);
@@ -861,12 +931,12 @@ function startAction(e) {
 }
 function moveAction(ev) {
   const k = live.kind;
-  if (k === 'pen') movePen(ev); else if (k === 'shade' || k === 'blend') moveSoft(ev); else if (k === 'erase') moveErase(ev);
+  if (k === 'pen' || k === 'spark') movePen(ev); else if (k === 'shade' || k === 'blend') moveSoft(ev); else if (k === 'erase') moveErase(ev);
   else if (k === 'lasso') moveLasso(ev); else if (k === 'shape') moveShape(ev); else moveXform(ev);
 }
 function endAction() {
   const k = live.kind;
-  if (k === 'pen') endPen(); else if (k === 'shade' || k === 'blend') endSoft(); else if (k === 'erase') endErase();
+  if (k === 'pen' || k === 'spark') endPen(); else if (k === 'shade' || k === 'blend') endSoft(); else if (k === 'erase') endErase();
   else if (k === 'lasso') endLasso(); else if (k === 'shape') endShape(); else endXform();
 }
 function cancelAction() {
@@ -930,7 +1000,7 @@ cv.addEventListener('pointermove', e => {
   if (live && live.id === e.pointerId) {
     const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     const k = live.kind;
-    if (list && list.length > 1 && (k === 'pen' || k === 'shade' || k === 'blend')) { for (const ev of list) { if (!live) break; moveAction(ev); } }
+    if (list && list.length > 1 && isBrushTool(k)) { for (const ev of list) { if (!live) break; moveAction(ev); } }
     else moveAction(e);
     if (live && live.kind === 'erase') requestRender();
     return;
@@ -1002,7 +1072,7 @@ $('swatches').innerHTML = COLORS.map((c, i) => `<button class="sw" data-c="${c}"
   '<button class="sw wheel" id="wheelBtn" aria-label="Color wheel" title="Color wheel"><i></i><b></b></button>';
 $('sizes').innerHTML = [0, 1, 2].map(i => `<button class="sz" data-i="${i}" aria-label="Size ${['small', 'medium', 'large'][i]}" title="Size"><i style="width:${[5, 9, 15][i]}px;height:${[5, 9, 15][i]}px"></i></button>`).join('');
 function syncBar() {
-  const isBrush = tool === 'pen' || tool === 'shade' || tool === 'blend';
+  const isBrush = isBrushTool(tool);
   $('brushBtn').innerHTML = ICON[brush]; $('brushBtn').classList.toggle('on', isBrush);
   $('brushBtn').title = BRUSHES.find(b => b[0] === brush)[1] + ' (B). Tap again for more brushes';
   $('shapeBtn').innerHTML = ICON[shapeKind]; $('shapeBtn').classList.toggle('on', tool === 'shape');
@@ -1056,7 +1126,7 @@ function openPicker(btn, items, cur, onPick) {
   openUnder(pop, btn);
 }
 $('brushBtn').onclick = () => {
-  const isBrush = tool === 'pen' || tool === 'shade' || tool === 'blend';
+  const isBrush = isBrushTool(tool);
   if ($('toolPop').classList.contains('open')) return closeMenus();
   closeMenus();
   if (!isBrush) { setTool(brush); return; }
@@ -1292,6 +1362,7 @@ $('mExport').onclick = exportPng;
 function ser(s) {
   const o = {c: s.c, w: s.w, p: s.p};
   if (s.k) o.k = s.k; if (s.e) o.e = 1; if (s.t) o.t = s.t; if (s.cs) o.cs = s.cs; if (s.img) o.img = s.img;
+  if (s.k === 'spark') { o.q = s.q; if (s.o != null) o.o = s.o; }
   return o;
 }
 function loadStrokes(list) {
@@ -1299,10 +1370,11 @@ function loadStrokes(list) {
   for (const s of list || []) {
     if (!s || !Array.isArray(s.p) || s.p.length < 3 || s.p.length % 3) continue;
     const p = s.p.map(Number); if (p.some(v => !isFinite(v))) continue;
-    const k = ['shade', 'blend', 'shape', 'fill'].includes(s.k) ? s.k : 'pen';
+    const k = ['spark', 'shade', 'blend', 'shape', 'fill'].includes(s.k) ? s.k : 'pen';
     const o = {c: typeof s.c === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(s.c) ? s.c : '#1d1e20', w: +s.w > 0 ? +s.w : (k === 'fill' ? 0 : 1), p};
     if (k !== 'pen') o.k = k; else o.e = s.e ? 1 : 0;
     if (k === 'blend') { if (!Array.isArray(s.cs) || s.cs.length !== p.length / 3) continue; o.cs = s.cs.map(c => HEX.test(c) ? c : '#fbfbf9'); }
+    if (k === 'spark') { o.q = Number.isFinite(s.q) ? s.q : 1; if (Number.isFinite(s.o)) o.o = s.o; }
     if (k === 'shape') { if (!SHAPES.some(x => x[0] === s.t) || p.length !== 6) continue; o.t = s.t; }
     if (k === 'fill') { if (typeof s.img !== 'string' || !s.img.startsWith('data:image/png;base64,') || p.length !== 6) continue; o.img = s.img; o.w = 0; }
     out.push(fin(o));
